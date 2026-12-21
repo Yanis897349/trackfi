@@ -5,6 +5,7 @@ import { todayDateOnly } from "../../src/date"
 import {
   processNotificationDeliveryMessage,
   reconcileExpenseNotifications,
+  runNotificationMaintenance,
 } from "../../src/notification-delivery"
 import type { NotificationDeliveryMessage } from "../../src/notification-types"
 import type { Bindings } from "../../src/types"
@@ -198,6 +199,52 @@ describe("notifications", () => {
       })
     }
   )
+
+  it("keeps scanning and dispatches pending work when one budget cannot be evaluated", async () => {
+    const failed = await createUserSession()
+    const healthy = await createUserSession()
+    for (const cookie of [failed, healthy]) {
+      await configureBudget(cookie)
+      await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({
+          amountMinor: cookie === failed ? 80_001 : 80_000,
+          transactionDate: todayDateOnly(),
+        }),
+      })
+    }
+    const ready = (await notificationList(healthy)).notifications[0]!.id
+    await env.DB.prepare(
+      "UPDATE notification_deliveries SET status='pending' WHERE notification_id=?"
+    )
+      .bind(ready)
+      .run()
+    await env.DB.prepare(
+      `CREATE TRIGGER blocked_budget BEFORE INSERT ON notifications
+      WHEN NEW.spent_minor = 80001
+      BEGIN SELECT RAISE(ABORT,'one budget unavailable'); END`
+    ).run()
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const send = vi.fn().mockResolvedValue(undefined)
+      await runNotificationMaintenance({
+        ...(env as unknown as Bindings),
+        NOTIFICATION_EMAIL_QUEUE: {
+          send,
+        } as unknown as Bindings["NOTIFICATION_EMAIL_QUEUE"],
+      })
+      expect(send).toHaveBeenCalledWith({ notificationId: ready })
+      await expect(deliveryStatus(ready)).resolves.toMatchObject({
+        status: "queued",
+      })
+      expect(log).toHaveBeenCalledWith("Budget reconciliation failed", {
+        failures: 1,
+      })
+    } finally {
+      log.mockRestore()
+      await env.DB.prepare("DROP TRIGGER blocked_budget").run()
+    }
+  })
 
   it("tracks successful and failed Queue delivery attempts safely", async () => {
     const cookie = await createUserSession()

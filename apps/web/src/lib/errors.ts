@@ -11,6 +11,7 @@ const errorMessages: Record<string, () => string> = {
   invalid_request: m.error_invalid_request,
   not_found: m.error_not_found,
   unauthorized: m.error_unauthorized,
+  expense_changed: m.error_expense_changed,
   forbidden: m.error_forbidden,
   unknown_flag: m.error_unknown_flag,
   already_registered: m.error_already_registered,

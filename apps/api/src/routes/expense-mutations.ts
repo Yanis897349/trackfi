@@ -15,8 +15,7 @@ import {
 } from "../expense-receipts"
 import { expenseCreateSchema, expenseUpdateSchema } from "../expense-validation"
 import { inlineContentDisposition } from "../http"
-import { enqueueNotificationDeliveries } from "../notification-delivery"
-import { evaluateExpenseBudgetNotifications } from "../notification-evaluation"
+import { evaluateAndQueueNotifications } from "./expense-notifications"
 import type { AppContext, AppEnv } from "../types"
 
 export function registerExpenseMutationRoutes(app: Hono<AppEnv>) {
@@ -64,19 +63,15 @@ export function registerExpenseMutationRoutes(app: Hono<AppEnv>) {
           request.receipt
         )
       : null
+    let row
     try {
-      const row = await createExpenseRow(
-        context.env.DB,
-        user.id,
-        parsed.data,
-        stored
-      )
-      await evaluateAndQueueNotifications(context, user.id)
-      return context.json({ expense: serializeExpense(row) }, 201)
+      row = await createExpenseRow(context.env.DB, user.id, parsed.data, stored)
     } catch (error) {
       if (stored) await context.env.EXPENSE_RECEIPTS.delete(stored.key)
       throw error
     }
+    await evaluateAndQueueNotifications(context, user.id)
+    return context.json({ expense: serializeExpense(row) }, 201)
   })
 
   app.patch("/api/expenses/:id", async (context) => {
@@ -115,6 +110,10 @@ export function registerExpenseMutationRoutes(app: Hono<AppEnv>) {
       if (stored) await context.env.EXPENSE_RECEIPTS.delete(stored.key)
       throw error
     }
+    if (!row) {
+      if (stored) await context.env.EXPENSE_RECEIPTS.delete(stored.key)
+      return context.json({ error: "expense_changed" }, 409)
+    }
     if (
       existing.receipt_key &&
       (request.receipt || parsed.data.removeReceipt)
@@ -131,31 +130,18 @@ export function registerExpenseMutationRoutes(app: Hono<AppEnv>) {
     if (context.req.query("confirm") !== "true") {
       return context.json({ error: "delete_confirmation_required" }, 400)
     }
-    const existing = await findExpenseRow(
+    const deleted = await deleteExpenseRow(
       context.env.DB,
       user.id,
       context.req.param("id")
     )
-    if (!existing) return context.json({ error: "not_found" }, 404)
-    await deleteExpenseRow(context.env.DB, user.id, existing.id)
-    if (existing.receipt_key) {
-      deleteReceiptInBackground(context, existing.receipt_key)
+    if (!deleted) return context.json({ error: "not_found" }, 404)
+    if (deleted.receipt_key) {
+      deleteReceiptInBackground(context, deleted.receipt_key)
     }
     await evaluateAndQueueNotifications(context, user.id)
     return context.body(null, 204)
   })
-}
-
-async function evaluateAndQueueNotifications(
-  context: AppContext,
-  userId: string
-) {
-  const pending = await evaluateExpenseBudgetNotifications(context.env, userId)
-  if (pending.length) {
-    context.executionCtx.waitUntil(
-      enqueueNotificationDeliveries(context.env, pending)
-    )
-  }
 }
 
 export function deleteReceiptInBackground(context: AppContext, key: string) {

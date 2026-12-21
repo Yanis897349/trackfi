@@ -143,6 +143,7 @@
   "error_email_delivery_failed": "The change was saved, but the email could not be delivered. Try resending it.",
   "error_invalid_email": "Enter a valid email address.",
   "error_invalid_origin": "This request came from an untrusted origin.",
+  "error_expense_changed": "This expense changed while you were editing it. Reload and try again.",
   "error_invalid_receipt": "Choose a PDF or image receipt no larger than 10 MB.",
   "error_invalid_request": "Check the entered values and try again.",
   "error_not_found": "That item no longer exists.",

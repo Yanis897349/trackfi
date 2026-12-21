@@ -143,6 +143,7 @@
   "error_email_delivery_failed": "La modification a été enregistrée, mais l’e-mail n’a pas pu être envoyé. Essayez de le renvoyer.",
   "error_invalid_email": "Saisissez une adresse e-mail valide.",
   "error_invalid_origin": "Cette requête provient d’une origine non approuvée.",
+  "error_expense_changed": "Cette dépense a été modifiée pendant la saisie. Actualisez la page et réessayez.",
   "error_invalid_receipt": "Choisissez un reçu PDF ou image de 10 Mo maximum.",
   "error_invalid_request": "Vérifiez les valeurs saisies et réessayez.",
   "error_not_found": "Cet élément n’existe plus.",

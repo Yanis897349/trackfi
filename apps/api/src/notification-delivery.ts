@@ -161,8 +161,11 @@ export async function processNotificationDeliveryMessage(
 }
 
 export async function runNotificationMaintenance(env: Bindings) {
-  await reconcileExpenseNotifications(env)
-  await dispatchPendingNotificationDeliveries(env)
+  try {
+    await reconcileExpenseNotifications(env)
+  } finally {
+    await dispatchPendingNotificationDeliveries(env)
+  }
 }
 
 export async function reconcileExpenseNotifications(env: Bindings) {
@@ -178,15 +181,19 @@ export async function reconcileExpenseNotifications(env: Bindings) {
     .bind(cursor)
     .all<{ user_id: string }>()
 
+  // Advance the cursor even if one account fails. The next sweep retries it.
+  let failures = 0
   for (let index = 0; index < users.results.length; index += 5) {
     const batch = users.results.slice(index, index + 5)
-    await Promise.all(
+    const results = await Promise.allSettled(
       batch.map(async ({ user_id }) => {
         const pending = await evaluateExpenseBudgetNotifications(env, user_id)
         await enqueueNotificationDeliveries(env, pending)
       })
     )
+    failures += results.filter((result) => result.status === "rejected").length
   }
+  if (failures) console.error("Budget reconciliation failed", { failures })
 
   const now = new Date().toISOString()
   const completed = users.results.length < 50
