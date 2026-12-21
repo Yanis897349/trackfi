@@ -6,6 +6,7 @@ import {
   getAuthBaseUrl,
   getAuthSecret,
   isAdminEmail,
+  isLocalDevelopment,
 } from "./config"
 import { sendPasswordReset, sendVerificationEmail } from "./email"
 import type { Bindings } from "./types"
@@ -15,7 +16,7 @@ export function createAuth(
   executionContext?: { waitUntil(promise: Promise<unknown>): void }
 ) {
   const authBaseUrl = getAuthBaseUrl(env)
-  const isLocal = authBaseUrl.includes("localhost")
+  const isLocal = isLocalDevelopment(env)
 
   return betterAuth({
     appName: "Trackfi",
