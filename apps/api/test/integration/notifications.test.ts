@@ -134,6 +134,71 @@ describe("notifications", () => {
     await expect(deliveryStatus(notifications[0]!.id)).resolves.toBeNull()
   })
 
+  it.each([false, true])(
+    "protects in-flight mail from duplicate delivery (expired = %s)",
+    async (expired) => {
+      const cookie = await createUserSession()
+      await configureBudget(cookie)
+      await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({
+          amountMinor: 80_000,
+          transactionDate: todayDateOnly(),
+        }),
+      })
+      const { id } = (await notificationList(cookie)).notifications[0]!
+      const bindings = {
+        ...(env as unknown as Bindings),
+        RESEND_API_KEY: "resend-test-key",
+      }
+      const first = fakeMessage(id)
+      const duplicate = fakeMessage(id)
+      const send = vi
+        .fn(async (_url: string, _init: RequestInit) =>
+          Response.json({ id: "recovered" })
+        )
+        .mockImplementationOnce(async () => {
+          if (expired) {
+            await env.DB.prepare(
+              "UPDATE notification_deliveries SET last_attempt_at = ? WHERE notification_id = ?"
+            )
+              .bind("2000-01-01T00:00:00.000Z", id)
+              .run()
+          }
+          // Keep the first request open until the duplicate has been handled.
+          await processNotificationDeliveryMessage(bindings, duplicate.message)
+          return expired
+            ? new Response(null, { status: 503 })
+            : Response.json({ id: "first" })
+        })
+      vi.stubGlobal("fetch", send)
+      await processNotificationDeliveryMessage(bindings, first.message)
+      expect(first.ack).toHaveBeenCalledOnce()
+      expect(first.retry).not.toHaveBeenCalled()
+      if (expired) {
+        expect(duplicate.ack).toHaveBeenCalledOnce()
+      } else {
+        expect(duplicate.retry).toHaveBeenCalledOnce()
+      }
+      await processNotificationDeliveryMessage(
+        bindings,
+        fakeMessage(id, 2).message
+      )
+      expect(send).toHaveBeenCalledTimes(expired ? 2 : 1)
+      for (const [, init] of send.mock.calls) {
+        expect(new Headers(init.headers).get("Idempotency-Key")).toBe(
+          `notification/${id}/email`
+        )
+      }
+      await expect(deliveryStatus(id)).resolves.toMatchObject({
+        status: "sent",
+        attempt_count: expired ? 2 : 1,
+        provider_message_id: expired ? "recovered" : "first",
+        last_error: null,
+      })
+    }
+  )
+
   it("tracks successful and failed Queue delivery attempts safely", async () => {
     const cookie = await createUserSession()
     await configureBudget(cookie)

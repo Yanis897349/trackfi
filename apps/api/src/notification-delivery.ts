@@ -2,10 +2,15 @@ import { sendExpenseBudgetNotification } from "./email"
 import { safeErrorMessage } from "./errors"
 import { formatCurrencyMinor, formatDateOnlyRange } from "./intl"
 import { evaluateExpenseBudgetNotifications } from "./notification-evaluation"
-import { findNotificationEmail } from "./notification-database"
+import {
+  claimNotificationEmail,
+  findNotificationDelivery,
+  findNotificationEmail,
+} from "./notification-database"
 import type { NotificationDeliveryMessage } from "./notification-types"
 import type { Bindings } from "./types"
 
+const deliveryLeaseSeconds = 120
 const retryDelays = [60, 300, 1_800, 7_200, 21_600]
 
 export async function enqueueNotificationDeliveries(
@@ -81,14 +86,21 @@ export async function processNotificationDeliveryMessage(
     return
   }
 
-  const attemptedAt = new Date().toISOString()
-  await env.DB.prepare(
-    `UPDATE notification_deliveries SET status = 'sending',
-      attempt_count = attempt_count + 1, last_attempt_at = ?, updated_at = ?
-    WHERE notification_id = ? AND channel = 'email' AND status != 'sent'`
+  const attempt = await claimNotificationEmail(
+    env.DB,
+    notificationId,
+    deliveryLeaseSeconds
   )
-    .bind(attemptedAt, attemptedAt, notificationId)
-    .run()
+  if (attempt === null) {
+    // A redelivery may be the only remaining message after a worker crash.
+    const delivery = await findNotificationDelivery(env.DB, notificationId)
+    if (delivery?.status === "sending") {
+      message.retry({ delaySeconds: deliveryLeaseSeconds })
+    } else {
+      message.ack()
+    }
+    return
+  }
 
   try {
     const result = await sendExpenseBudgetNotification(env, {
@@ -117,23 +129,30 @@ export async function processNotificationDeliveryMessage(
     await env.DB.prepare(
       `UPDATE notification_deliveries SET status = 'sent',
         provider_message_id = ?, last_error = NULL, sent_at = ?, updated_at = ?
-      WHERE notification_id = ? AND channel = 'email'`
+      WHERE notification_id = ? AND channel = 'email'
+        AND status = 'sending' AND attempt_count = ?`
     )
-      .bind(result.id, sentAt, sentAt, notificationId)
+      .bind(result.id, sentAt, sentAt, notificationId, attempt)
       .run()
     message.ack()
   } catch (error) {
     const failedAt = new Date().toISOString()
-    await env.DB.prepare(
+    const failure = await env.DB.prepare(
       `UPDATE notification_deliveries SET status = 'failed', last_error = ?,
-        updated_at = ? WHERE notification_id = ? AND channel = 'email'`
+        updated_at = ? WHERE notification_id = ? AND channel = 'email'
+        AND status = 'sending' AND attempt_count = ?`
     )
       .bind(
         safeErrorMessage(error, "notification_delivery_failed"),
         failedAt,
-        notificationId
+        notificationId,
+        attempt
       )
       .run()
+    if (!failure.meta.changes) {
+      message.ack()
+      return
+    }
     message.retry({
       delaySeconds:
         retryDelays[Math.min(message.attempts - 1, retryDelays.length - 1)]!,
