@@ -91,7 +91,7 @@ export function WaitlistSignup() {
                 placeholder={m.waitlist_email_placeholder()}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="h-12 flex-1 rounded-lg border-[#e4e4e7] bg-white px-4 text-[#111318]"
+                className="h-12 rounded-lg border-[#e4e4e7] bg-white px-4 text-[#111318] sm:flex-1"
               />
               <Button
                 type="submit"
@@ -115,8 +115,8 @@ export function WaitlistSignup() {
               resetKey={turnstileResetKey}
             />
           </div>
-          <p className="mt-3 text-xs text-[#71717a]">
-            {m.waitlist_privacy_proof()}
+          <p className="mt-3 text-xs leading-5 text-[#a1a1aa]">
+            {m.waitlist_email_notice()}
           </p>
         </form>
       )}

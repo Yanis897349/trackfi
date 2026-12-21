@@ -1,0 +1,55 @@
+{
+  "currency": "EUR",
+  "paymentAnchor": "2024-01-01",
+  "paymentMinor": 100000,
+  "series": [
+    {
+      "month": "2024-01",
+      "amountMinor": 300000
+    },
+    {
+      "month": "2024-02",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-03",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-04",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-05",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-06",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-07",
+      "amountMinor": 300000
+    },
+    {
+      "month": "2024-08",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-09",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-10",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-11",
+      "amountMinor": 200000
+    },
+    {
+      "month": "2024-12",
+      "amountMinor": 300000
+    }
+  ]
+}

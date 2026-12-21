@@ -1,36 +1,14 @@
+import type { ForecastExample } from "../lib/forecast-example"
 import { m } from "../lib/i18n"
 import { TrackfiBrand } from "./trackfi-brand"
 
-const chartBars = [34, 42, 38, 54, 62, 70, 78, 91]
-
-function PreviewMetric({
-  change,
-  label,
-  positive = false,
-  value,
-}: {
-  change: string
-  label: string
-  positive?: boolean
-  value: string
-}) {
+function PreviewMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-lg bg-[#f0f0f0] p-3">
-      <p className="truncate font-mono text-[7px] font-semibold tracking-[0.1em] text-[#71717a] uppercase">
+    <div className="min-w-0 rounded-lg bg-[#f0f0f0] p-2.5 xl:p-3">
+      <p className="font-mono text-[8px] font-semibold tracking-[0.06em] text-[#606069] uppercase">
         {label}
       </p>
-      <p className="mt-1.5 truncate text-[17px] font-semibold text-[#111318]">
-        {value}
-      </p>
-      <p
-        className={
-          positive
-            ? "mt-1 text-[9px] font-semibold text-[#15803d]"
-            : "mt-1 text-[9px] font-semibold text-[#71717a]"
-        }
-      >
-        {change}
-      </p>
+      <p className="mt-1.5 text-[17px] font-semibold text-[#111318]">{value}</p>
     </div>
   )
 }
@@ -39,22 +17,35 @@ function UpcomingPayment({ name, price }: { name: string; price: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-t border-white/10 py-3 first:border-t-0">
       <div>
-        <p className="text-[9px] font-medium text-[#e4e4e7]">{name}</p>
-        <p className="mt-0.5 font-mono text-[6px] tracking-[0.08em] text-[#71717a] uppercase">
+        <p className="text-[11px] font-medium text-[#e4e4e7]">{name}</p>
+        <p className="mt-0.5 font-mono text-[8px] tracking-[0.05em] text-[#a1a1aa] uppercase">
           {m.waitlist_preview_this_week()}
         </p>
       </div>
-      <p className="text-[9px] font-semibold text-white">{price}</p>
+      <p className="text-[11px] font-semibold text-white">{price}</p>
     </div>
   )
 }
 
-export function WaitlistProductPreview() {
+export function WaitlistProductPreview({
+  forecast,
+}: {
+  forecast: ForecastExample
+}) {
+  const renewals = [
+    { name: m.waitlist_preview_workspace(), amountMinor: 2400 },
+    { name: m.waitlist_preview_cloud(), amountMinor: 1800 },
+    { name: m.waitlist_preview_music(), amountMinor: 1100 },
+  ]
+  const subscriptionTotal = renewals.reduce(
+    (sum, item) => sum + item.amountMinor,
+    0
+  )
   return (
     <div
       role="img"
       aria-label={m.waitlist_preview_label()}
-      className="relative mx-auto w-full max-w-[646px] pr-10 pb-8 pl-3 sm:pr-12"
+      className="relative mx-auto w-full max-w-[646px] pr-7 pb-8 pl-3 xl:pr-12"
     >
       <div
         aria-hidden="true"
@@ -66,8 +57,8 @@ export function WaitlistProductPreview() {
       >
         <div className="flex items-center justify-between gap-4">
           <TrackfiBrand compact />
-          <p className="font-mono text-[8px] font-semibold tracking-[0.1em] text-[#71717a] uppercase">
-            {m.waitlist_preview_period()}
+          <p className="font-mono text-[9px] font-semibold tracking-[0.08em] text-[#606069] uppercase">
+            {m.waitlist_preview_period({ year: forecast.year })}
           </p>
         </div>
 
@@ -82,54 +73,50 @@ export function WaitlistProductPreview() {
 
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           <PreviewMetric
-            label={m.waitlist_preview_net_worth()}
-            value="$128,450"
-            change="+8.4%"
-            positive
+            label={m.nav_revenue()}
+            value={forecast.series[0]!.amount}
           />
           <PreviewMetric
-            label={m.waitlist_preview_monthly_flow()}
-            value="+$3,240"
-            change="+12.1%"
-            positive
+            label={m.nav_expenses()}
+            value={forecast.format(124_000)}
           />
           <PreviewMetric
-            label={m.waitlist_preview_subscriptions()}
-            value="$184"
-            change="−2.0%"
+            label={m.nav_subscriptions()}
+            value={forecast.format(subscriptionTotal)}
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-[minmax(0,2fr)_minmax(112px,1fr)] gap-3 sm:gap-4">
+        <div className="mt-4 grid grid-cols-[minmax(0,2fr)_minmax(126px,1fr)] gap-3 sm:gap-4">
           <div className="rounded-lg border border-[#e4e4e7] bg-white p-3.5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11px] font-semibold">
-                {m.waitlist_preview_growth()}
+                {m.waitlist_preview_forecast()}
               </p>
-              <p className="font-mono text-[7px] font-semibold tracking-[0.08em] text-[#71717a] uppercase">
+              <p className="font-mono text-[8px] font-semibold tracking-[0.08em] text-[#71717a] uppercase">
                 {m.waitlist_preview_range()}
               </p>
             </div>
-            <div className="mt-5 flex h-32 items-end gap-1.5 sm:h-36 sm:gap-2">
-              {chartBars.map((height, index) => (
+            <div className="mt-5 grid h-44 grid-cols-12 gap-1 xl:gap-1.5">
+              {forecast.series.map(({ month, height }) => (
                 <div
-                  key={index}
-                  className={
-                    index === chartBars.length - 1
-                      ? "flex-1 rounded-t-sm bg-[#2563eb]"
-                      : "flex-1 rounded-t-sm bg-[#d4d4d8]"
-                  }
-                  style={{ height: `${height}%` }}
-                />
+                  key={month}
+                  className="flex flex-col items-center justify-end gap-2"
+                >
+                  <div className="flex w-full flex-1 items-end">
+                    <div
+                      className={
+                        height === 100
+                          ? "w-full rounded-t-sm bg-[#2563eb]"
+                          : "w-full rounded-t-sm bg-[#d4d4d8]"
+                      }
+                      style={{ height: `${height}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[8px] text-[#606069] uppercase">
+                    {month[0]}
+                  </span>
+                </div>
               ))}
-            </div>
-            <div className="mt-2 flex justify-between font-mono text-[7px] text-[#71717a]">
-              {m
-                .waitlist_preview_months()
-                .split(" ")
-                .map((month) => (
-                  <span key={month}>{month}</span>
-                ))}
             </div>
           </div>
 
@@ -138,12 +125,13 @@ export function WaitlistProductPreview() {
               {m.waitlist_preview_upcoming()}
             </p>
             <div className="mt-2">
-              <UpcomingPayment
-                name={m.waitlist_preview_workspace()}
-                price="$24"
-              />
-              <UpcomingPayment name={m.waitlist_preview_cloud()} price="$18" />
-              <UpcomingPayment name={m.waitlist_preview_music()} price="$11" />
+              {renewals.map(({ name, amountMinor }) => (
+                <UpcomingPayment
+                  key={name}
+                  name={name}
+                  price={forecast.format(amountMinor)}
+                />
+              ))}
             </div>
           </div>
         </div>

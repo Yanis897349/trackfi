@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
   "globalDependencies": [
+    "examples/biweekly-income.json",
     "packages/localization/messages/*.json",
     "packages/localization/project.inlang/settings.json"
   ],

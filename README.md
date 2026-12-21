@@ -6,9 +6,10 @@ The app supports English and French.
 
 ## How the forecast works
 
-A €1,000 payment every two weeks starting January 1, 2024 falls on January 1,
-15 and 29. The forecast shows €3,000 for January and €2,000 each for February
-and March. A monthly average would hide that third January payment.
+With €1,000 every two weeks starting January 1, 2024, you get paid on
+January 1, 15 and 29. That’s €3,000 in January and €2,000 each in February
+and March. An API test verifies all [12 monthly totals](examples/biweekly-income.json)
+shown on the landing page.
 
 The [forecast](apps/api/src/revenue.ts) counts scheduled payments in each
 calendar month, including the full current month. Each variable source adds
