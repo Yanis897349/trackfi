@@ -1,41 +1,52 @@
+import { calendarMonthRange } from "./calendar"
 import { dashboardActivities } from "./dashboard-overview-activities"
-import {
-  addCalendarMonths,
-  addDateOnlyDays,
-  dateOnlyParts,
-  monthEndDateOnly,
-} from "./date"
+import { addCalendarMonths, addDateOnlyDays, monthEndDateOnly } from "./date"
 import type {
   DashboardActivity,
   DashboardRows,
 } from "./dashboard-overview-types"
 import { sumBy } from "./numbers"
 
+export function dashboardCalendarRange(month: string) {
+  const { monthStart, monthEnd, rangeStart } = calendarMonthRange(month)
+  const nextMonth = addCalendarMonths(month, 1)
+  return {
+    month,
+    monthStart,
+    monthEnd,
+    rangeStart,
+    rangeEnd: addDateOnlyDays(rangeStart, 41),
+    nextMonth,
+    nextMonthEnd: monthEndDateOnly(`${nextMonth}-01`),
+  }
+}
+
 export function dashboardCalendar({
   rows,
   currency,
-  month,
+  range,
 }: {
   rows: DashboardRows
   currency: string | null
-  month: string
+  range: ReturnType<typeof dashboardCalendarRange>
 }) {
-  const monthFrom = `${month}-01`
-  const monthTo = monthEndDateOnly(monthFrom)
-  const firstWeekday = new Date(
-    Date.UTC(dateOnlyParts(monthFrom).year, dateOnlyParts(monthFrom).month, 1)
-  ).getUTCDay()
-  const rangeFrom = addDateOnlyDays(monthFrom, -(firstWeekday || 7) + 1)
-  const rangeTo = addDateOnlyDays(rangeFrom, 41)
-  const activities = dashboardActivities(rows, rangeFrom, rangeTo)
+  const {
+    month,
+    monthStart,
+    monthEnd,
+    rangeStart,
+    rangeEnd,
+    nextMonth,
+    nextMonthEnd,
+  } = range
+  const activities = dashboardActivities(rows, rangeStart, rangeEnd)
   const monthActivities = activities.filter(
-    (activity) => activity.date >= monthFrom && activity.date <= monthTo
+    (activity) => activity.date >= monthStart && activity.date <= monthEnd
   )
-  const nextMonth = addCalendarMonths(month, 1)
   const nextMonthActivities = dashboardActivities(
     rows,
     `${nextMonth}-01`,
-    monthEndDateOnly(`${nextMonth}-01`)
+    nextMonthEnd
   )
   const inflowMinor = activityTotal(monthActivities, "in")
   const outflowMinor = activityTotal(monthActivities, "out")
@@ -43,7 +54,7 @@ export function dashboardCalendar({
   return {
     month,
     currency,
-    range: { from: rangeFrom, to: rangeTo },
+    range: { from: rangeStart, to: rangeEnd },
     activities,
     activityCount: monthActivities.length,
     inflowMinor,

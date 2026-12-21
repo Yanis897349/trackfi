@@ -13,15 +13,25 @@ export function getAuthBaseUrl(env: Bindings) {
   return env.AUTH_BASE_URL ?? LOCAL_AUTH_BASE_URL
 }
 
+export function isLocalDevelopment(env: Bindings) {
+  if (!env.AUTH_BASE_URL) return false
+  const url = URL.parse(env.AUTH_BASE_URL)
+  return (
+    url !== null &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  )
+}
+
 export function getAuthSecret(env: Bindings) {
   if (env.BETTER_AUTH_SECRET) return env.BETTER_AUTH_SECRET
-  if (getAuthBaseUrl(env).includes("localhost")) return LOCAL_AUTH_SECRET
+  if (isLocalDevelopment(env)) return LOCAL_AUTH_SECRET
   throw new Error("BETTER_AUTH_SECRET is required outside local development")
 }
 
 export function getTurnstileSecret(env: Bindings) {
   if (env.TURNSTILE_SECRET_KEY) return env.TURNSTILE_SECRET_KEY
-  if (getAuthBaseUrl(env).includes("localhost")) return TURNSTILE_TEST_SECRET
+  if (isLocalDevelopment(env)) return TURNSTILE_TEST_SECRET
   throw new Error("TURNSTILE_SECRET_KEY is required outside local development")
 }
 

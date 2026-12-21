@@ -9,6 +9,9 @@ import {
 
 describe("API formatting utilities", () => {
   it("formats minor currency amounts for the requested locale", () => {
+    expect(formatCurrencyMinor(9_007_199_254_740_990, "EUR", "fr")).toContain(
+      "90 071 992 547 409,90"
+    )
     expect(formatCurrencyMinor(123_456, "EUR", "en")).toBe("€1,234.56")
     expect(formatCurrencyMinor(123_456, "EUR", "fr")).toContain("1 234,56")
   })

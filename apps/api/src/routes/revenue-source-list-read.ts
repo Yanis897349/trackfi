@@ -2,7 +2,7 @@ import type { Hono } from "hono"
 import { z } from "zod"
 
 import { requireUser } from "../authorization"
-import { isDateOnly, todayDateOnly } from "../date"
+import { isReportDate, todayDateOnly } from "../date"
 import {
   listRevenueSourceRows,
   serializeRevenueSource,
@@ -42,19 +42,18 @@ export function registerRevenueSourceListRoute(app: Hono<AppEnv>) {
       .min(1)
       .max(100)
       .safeParse(context.req.query("pageSize") ?? "25")
-    const requestedAsOf = context.req.query("asOf")
+    const asOf = context.req.query("asOf") ?? todayDateOnly()
     if (
       !status.success ||
       (category && !category.success) ||
       (scheduleType && !scheduleType.success) ||
       !page.success ||
       !pageSize.success ||
-      (requestedAsOf && !isDateOnly(requestedAsOf))
+      !isReportDate(asOf)
     ) {
       return context.json({ error: "invalid_request" }, 400)
     }
 
-    const asOf = requestedAsOf ?? todayDateOnly()
     const query = (context.req.query("q") ?? "").trim().toLocaleLowerCase()
     const result = await listRevenueSourceRows(context.env.DB, user.id)
     const sources = result.results

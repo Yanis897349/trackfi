@@ -9,31 +9,38 @@ import type {
   DashboardRows,
 } from "./dashboard-overview-types"
 import type { ExpenseSettingsRow } from "./expense-database-types"
-import { expensePeriod } from "./expense-summary"
+import { expensePeriod } from "./expenses"
 import { percentageChange, sumBy } from "./numbers"
+
+export function dashboardOverviewRange(from: string, to: string) {
+  const days = dateOnlyDayDifference(from, to) + 1
+  return {
+    from,
+    to,
+    days,
+    previousFrom: addDateOnlyDays(from, -days),
+    previousTo: addDateOnlyDays(from, -1),
+  }
+}
 
 export function dashboardOverview({
   rows,
   currency,
   expenseSettings,
-  from,
-  to,
+  range,
   page,
   pageSize,
 }: {
   rows: DashboardRows
   currency: string | null
   expenseSettings: ExpenseSettingsRow | null
-  from: string
-  to: string
+  range: ReturnType<typeof dashboardOverviewRange>
   page: number
   pageSize: number
 }) {
+  const { from, to, days, previousFrom, previousTo } = range
   const activities = dashboardActivities(rows, from, to)
   const totals = dashboardTotals(activities)
-  const rangeDays = dateOnlyDayDifference(from, to) + 1
-  const previousTo = addDateOnlyDays(from, -1)
-  const previousFrom = addDateOnlyDays(previousTo, -(rangeDays - 1))
   const previous = dashboardTotals(
     dashboardActivities(rows, previousFrom, previousTo)
   )
@@ -49,7 +56,7 @@ export function dashboardOverview({
   )
 
   return {
-    range: { from, to, days: rangeDays },
+    range: { from, to, days },
     currency,
     totals: {
       ...totals,

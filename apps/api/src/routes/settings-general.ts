@@ -7,7 +7,7 @@ import { subscriptionSpendSnapshotStatement } from "../subscription-database"
 import type { AppEnv } from "../types"
 import {
   currencyRelabelStatements,
-  getCurrencyRelabelCounts,
+  getCurrencyRelabelImpact,
   isSupportedCurrency,
 } from "./settings-currency"
 
@@ -67,23 +67,34 @@ export function registerGeneralSettingsRoutes(app: Hono<AppEnv>) {
         .first<{ locale: "en" | "fr" }>(),
     ])
 
-    if (
-      existing &&
-      existing.currency !== parsed.data.currency &&
-      !parsed.data.confirmRelabel
-    ) {
-      const counts = await getCurrencyRelabelCounts(context.env.DB, user.id)
-      if (counts.subscriptions + counts.expenses + counts.revenueSources > 0) {
+    let relabel: D1PreparedStatement[] = []
+    if (existing && existing.currency !== parsed.data.currency) {
+      const impact = await getCurrencyRelabelImpact(
+        context.env.DB,
+        user.id,
+        existing.currency,
+        parsed.data.currency
+      )
+      if (impact.largest * impact.scale.multiplier > Number.MAX_SAFE_INTEGER) {
+        return context.json({ error: "currency_amount_out_of_range" }, 409)
+      }
+      if (impact.largest > 0 && !parsed.data.confirmRelabel) {
         return context.json(
           {
             error: "currency_change_requires_confirmation",
-            subscriptionCount: counts.subscriptions,
-            expenseCount: counts.expenses,
-            revenueSourceCount: counts.revenueSources,
+            subscriptionCount: impact.subscriptions,
+            expenseCount: impact.expenses,
+            revenueSourceCount: impact.revenueSources,
           },
           409
         )
       }
+      relabel = currencyRelabelStatements(
+        context.env.DB,
+        user.id,
+        existing.currency,
+        impact.scale
+      )
     }
 
     const now = new Date().toISOString()
@@ -93,42 +104,28 @@ export function registerGeneralSettingsRoutes(app: Hono<AppEnv>) {
       VALUES (?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         currency = excluded.currency,
-        updated_at = excluded.updated_at`
-    ).bind(user.id, parsed.data.currency, now, now)
+        updated_at = excluded.updated_at
+      WHERE user_settings.currency = ? OR user_settings.currency = excluded.currency`
+    ).bind(user.id, parsed.data.currency, now, now, existing?.currency ?? null)
     const saveLocale = context.env.DB.prepare(
-      `UPDATE "user" SET locale = ?, updatedAt = ? WHERE id = ?`
-    ).bind(locale, Date.now(), user.id)
+      `UPDATE "user" SET locale = ?, updatedAt = ?
+      WHERE id = (SELECT user_id FROM user_settings WHERE user_id = ? AND currency = ?)`
+    ).bind(locale, Date.now(), user.id, parsed.data.currency)
 
-    if (existing && existing.currency !== parsed.data.currency) {
-      await context.env.DB.batch([
-        ...currencyRelabelStatements(
-          context.env.DB,
-          user.id,
-          existing.currency,
-          parsed.data.currency
-        ),
-        saveSettings,
-        saveLocale,
+    const writes = [...relabel, saveSettings, saveLocale]
+    if (existing?.currency !== parsed.data.currency) {
+      writes.push(
         subscriptionSpendSnapshotStatement(
           context.env.DB,
           user.id,
           parsed.data.currency,
           now
-        ),
-      ])
-    } else if (!existing) {
-      await context.env.DB.batch([
-        saveSettings,
-        saveLocale,
-        subscriptionSpendSnapshotStatement(
-          context.env.DB,
-          user.id,
-          parsed.data.currency,
-          now
-        ),
-      ])
-    } else {
-      await context.env.DB.batch([saveSettings, saveLocale])
+        )
+      )
+    }
+    const results = await context.env.DB.batch(writes)
+    if (!results[relabel.length]!.meta.changes) {
+      return context.json({ error: "settings_changed" }, 409)
     }
 
     return context.json({

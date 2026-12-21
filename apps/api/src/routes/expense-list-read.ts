@@ -33,8 +33,8 @@ export function registerExpenseListRoute(app: Hono<AppEnv>) {
       .max(100)
       .safeParse(context.req.query("pageSize") ?? "5")
     if (
-      (from && !isDateOnly(from)) ||
-      (to && !isDateOnly(to)) ||
+      (from !== undefined && !isDateOnly(from)) ||
+      (to !== undefined && !isDateOnly(to)) ||
       (from && to && from > to) ||
       (category && !category.success) ||
       (status && !status.success) ||
@@ -46,15 +46,13 @@ export function registerExpenseListRoute(app: Hono<AppEnv>) {
       return context.json({ error: "invalid_request" }, 400)
     }
     const query = (context.req.query("q") ?? "").trim().toLocaleLowerCase()
-    const result = await listExpenseRows(context.env.DB, user.id)
+    const result = await listExpenseRows(context.env.DB, user.id, { from, to })
     const expenses = result.results.filter((expense) => {
       const pendingMatches = pending !== true || expense.status === "pending"
       const receiptMatches =
         missingReceipt !== true ||
         (expense.receipt_key === null && expense.status !== "declined")
       return (
-        (!from || expense.transaction_date >= from) &&
-        (!to || expense.transaction_date <= to) &&
         (!category || expense.category === category.data) &&
         (!status || expense.status === status.data) &&
         pendingMatches &&

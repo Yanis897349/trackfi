@@ -5,6 +5,7 @@ import { todayDateOnly } from "../../src/date"
 import {
   processNotificationDeliveryMessage,
   reconcileExpenseNotifications,
+  runNotificationMaintenance,
 } from "../../src/notification-delivery"
 import type { NotificationDeliveryMessage } from "../../src/notification-types"
 import type { Bindings } from "../../src/types"
@@ -132,6 +133,117 @@ describe("notifications", () => {
     notifications = (await notificationList(cookie)).notifications
     expect(notifications).toHaveLength(2)
     await expect(deliveryStatus(notifications[0]!.id)).resolves.toBeNull()
+  })
+
+  it.each([false, true])(
+    "protects in-flight mail from duplicate delivery (expired = %s)",
+    async (expired) => {
+      const cookie = await createUserSession()
+      await configureBudget(cookie)
+      await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({
+          amountMinor: 80_000,
+          transactionDate: todayDateOnly(),
+        }),
+      })
+      const { id } = (await notificationList(cookie)).notifications[0]!
+      const bindings = {
+        ...(env as unknown as Bindings),
+        RESEND_API_KEY: "resend-test-key",
+      }
+      const first = fakeMessage(id)
+      const duplicate = fakeMessage(id)
+      const send = vi
+        .fn(async (_url: string, _init: RequestInit) =>
+          Response.json({ id: "recovered" })
+        )
+        .mockImplementationOnce(async () => {
+          if (expired) {
+            await env.DB.prepare(
+              "UPDATE notification_deliveries SET last_attempt_at = ? WHERE notification_id = ?"
+            )
+              .bind("2000-01-01T00:00:00.000Z", id)
+              .run()
+          }
+          // Keep the first request open until the duplicate has been handled.
+          await processNotificationDeliveryMessage(bindings, duplicate.message)
+          return expired
+            ? new Response(null, { status: 503 })
+            : Response.json({ id: "first" })
+        })
+      vi.stubGlobal("fetch", send)
+      await processNotificationDeliveryMessage(bindings, first.message)
+      expect(first.ack).toHaveBeenCalledOnce()
+      expect(first.retry).not.toHaveBeenCalled()
+      if (expired) {
+        expect(duplicate.ack).toHaveBeenCalledOnce()
+      } else {
+        expect(duplicate.retry).toHaveBeenCalledOnce()
+      }
+      await processNotificationDeliveryMessage(
+        bindings,
+        fakeMessage(id, 2).message
+      )
+      expect(send).toHaveBeenCalledTimes(expired ? 2 : 1)
+      for (const [, init] of send.mock.calls) {
+        expect(new Headers(init.headers).get("Idempotency-Key")).toBe(
+          `notification/${id}/email`
+        )
+      }
+      await expect(deliveryStatus(id)).resolves.toMatchObject({
+        status: "sent",
+        attempt_count: expired ? 2 : 1,
+        provider_message_id: expired ? "recovered" : "first",
+        last_error: null,
+      })
+    }
+  )
+
+  it("keeps scanning and dispatches pending work when one budget cannot be evaluated", async () => {
+    const failed = await createUserSession()
+    const healthy = await createUserSession()
+    for (const cookie of [failed, healthy]) {
+      await configureBudget(cookie)
+      await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({
+          amountMinor: cookie === failed ? 80_001 : 80_000,
+          transactionDate: todayDateOnly(),
+        }),
+      })
+    }
+    const ready = (await notificationList(healthy)).notifications[0]!.id
+    await env.DB.prepare(
+      "UPDATE notification_deliveries SET status='pending' WHERE notification_id=?"
+    )
+      .bind(ready)
+      .run()
+    await env.DB.prepare(
+      `CREATE TRIGGER blocked_budget BEFORE INSERT ON notifications
+      WHEN NEW.spent_minor = 80001
+      BEGIN SELECT RAISE(ABORT,'one budget unavailable'); END`
+    ).run()
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const send = vi.fn().mockResolvedValue(undefined)
+      await runNotificationMaintenance({
+        ...(env as unknown as Bindings),
+        NOTIFICATION_EMAIL_QUEUE: {
+          send,
+        } as unknown as Bindings["NOTIFICATION_EMAIL_QUEUE"],
+      })
+      expect(send).toHaveBeenCalledWith({ notificationId: ready })
+      await expect(deliveryStatus(ready)).resolves.toMatchObject({
+        status: "queued",
+      })
+      expect(log).toHaveBeenCalledWith("Budget reconciliation failed", {
+        failures: 1,
+      })
+    } finally {
+      log.mockRestore()
+      await env.DB.prepare("DROP TRIGGER blocked_budget").run()
+    }
   })
 
   it("tracks successful and failed Queue delivery attempts safely", async () => {

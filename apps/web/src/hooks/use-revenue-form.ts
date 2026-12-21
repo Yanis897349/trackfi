@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 
-import { intlLocale } from "../lib/i18n"
+import { moneyInput } from "../lib/currency"
 import { m } from "../lib/i18n"
 
 import type {
@@ -30,16 +30,9 @@ export function useRevenueForm({
   source: RevenueSource | null
   onSubmit(input: RevenueSourceInput): void
 }) {
-  const fractionDigits =
-    new Intl.NumberFormat(intlLocale(), {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  const divisor = 10 ** fractionDigits
+  const money = moneyInput(currency)
   const [values, setValues] = useState<RevenueFormValues>(() => ({
-    amount: source
-      ? (source.amountMinor / divisor).toFixed(fractionDigits)
-      : "",
+    amount: money.format(source?.amountMinor ?? null),
     cadence: source?.cadence ?? "monthly",
     category: source?.category ?? "salary",
     name: source?.name ?? "",
@@ -60,11 +53,10 @@ export function useRevenueForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const numericAmount = Number(values.amount)
+    const amountMinor = money.parse(values.amount)
     if (
       !values.name.trim() ||
-      !Number.isFinite(numericAmount) ||
-      numericAmount <= 0 ||
+      amountMinor === null ||
       (values.scheduleType === "scheduled" && !values.paymentAnchor)
     ) {
       setValidation(
@@ -77,7 +69,7 @@ export function useRevenueForm({
     setValidation("")
     onSubmit({
       name: values.name.trim(),
-      amountMinor: Math.round(numericAmount * divisor),
+      amountMinor,
       scheduleType: values.scheduleType,
       cadence: values.scheduleType === "scheduled" ? values.cadence : null,
       paymentAnchor:
@@ -91,7 +83,7 @@ export function useRevenueForm({
     })
   }
 
-  return { divisor, setValue, submit, validation, values }
+  return { amountStep: money.step, setValue, submit, validation, values }
 }
 
 export type RevenueFormState = ReturnType<typeof useRevenueForm>

@@ -8,13 +8,27 @@ const selection = `id, user_id, merchant, amount_minor, transaction_date,
   category, status, reimbursable, notes, receipt_key, receipt_name,
   receipt_content_type, receipt_size, legacy_expense_id, created_at, updated_at`
 
-export function listExpenseRows(database: D1Database, userId: string) {
+export function listExpenseRows(
+  database: D1Database,
+  userId: string,
+  { from, to }: { from: string | undefined; to: string | undefined }
+) {
+  const conditions = ["user_id = ?"]
+  const values = [userId]
+  if (from !== undefined) {
+    conditions.push("transaction_date >= ?")
+    values.push(from)
+  }
+  if (to !== undefined) {
+    conditions.push("transaction_date <= ?")
+    values.push(to)
+  }
   return database
     .prepare(
       `SELECT ${selection} FROM expense_transactions
-      WHERE user_id = ? ORDER BY transaction_date DESC, created_at DESC`
+      WHERE ${conditions.join(" AND ")} ORDER BY transaction_date DESC, created_at DESC`
     )
-    .bind(userId)
+    .bind(...values)
     .all<ExpenseRow>()
 }
 
@@ -39,13 +53,14 @@ export async function createExpenseRow(
 ) {
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
-  await database
+  const row = await database
     .prepare(
       `INSERT INTO expense_transactions
       (id, user_id, merchant, amount_minor, transaction_date, category, status,
         reimbursable, notes, receipt_key, receipt_name, receipt_content_type,
         receipt_size, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      RETURNING ${selection}`
     )
     .bind(
       id,
@@ -64,11 +79,12 @@ export async function createExpenseRow(
       now,
       now
     )
-    .run()
-  return (await findExpenseRow(database, userId, id))!
+    .first<ExpenseRow>()
+  if (!row) throw new Error("Missing inserted expense")
+  return row
 }
 
-export async function updateExpenseRow(
+export function updateExpenseRow(
   database: D1Database,
   existing: ExpenseRow,
   data: ExpenseUpdateInput,
@@ -77,12 +93,14 @@ export async function updateExpenseRow(
   const nextReceipt =
     receipt === undefined ? existingReceipt(existing) : receipt
   const updatedAt = new Date().toISOString()
-  await database
+  return database
     .prepare(
       `UPDATE expense_transactions SET merchant = ?, amount_minor = ?,
       transaction_date = ?, category = ?, status = ?, reimbursable = ?, notes = ?,
       receipt_key = ?, receipt_name = ?, receipt_content_type = ?, receipt_size = ?,
-      updated_at = ? WHERE id = ? AND user_id = ?`
+      updated_at = ? WHERE id = ? AND user_id = ?
+        AND updated_at = ? AND receipt_key IS ? AND amount_minor = ?
+      RETURNING ${selection}`
     )
     .bind(
       data.merchant ?? existing.merchant,
@@ -98,10 +116,12 @@ export async function updateExpenseRow(
       nextReceipt?.size ?? null,
       updatedAt,
       existing.id,
-      existing.user_id
+      existing.user_id,
+      existing.updated_at,
+      existing.receipt_key,
+      existing.amount_minor
     )
-    .run()
-  return (await findExpenseRow(database, existing.user_id, existing.id))!
+    .first<ExpenseRow>()
 }
 
 export function deleteExpenseRow(
@@ -110,9 +130,11 @@ export function deleteExpenseRow(
   id: string
 ) {
   return database
-    .prepare("DELETE FROM expense_transactions WHERE id = ? AND user_id = ?")
+    .prepare(
+      "DELETE FROM expense_transactions WHERE id = ? AND user_id = ? RETURNING receipt_key"
+    )
     .bind(id, userId)
-    .run()
+    .first<{ receipt_key: string | null }>()
 }
 
 export function serializeExpense(row: ExpenseRow) {

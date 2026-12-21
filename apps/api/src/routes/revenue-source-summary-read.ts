@@ -1,7 +1,7 @@
 import type { Hono } from "hono"
 
 import { requireUser } from "../authorization"
-import { addDateOnlyDays, isDateOnly, todayDateOnly } from "../date"
+import { addDateOnlyDays, isReportDate, todayDateOnly } from "../date"
 import {
   listRevenueSourceRows,
   serializeRevenueSource,
@@ -18,17 +18,13 @@ export function registerRevenueSourceSummaryRoute(app: Hono<AppEnv>) {
   app.get("/api/revenue-sources/summary", async (context) => {
     const user = await requireUser(context)
     if (user instanceof Response) return user
-    const requestedAsOf = context.req.query("asOf")
+    const asOf = context.req.query("asOf") ?? todayDateOnly()
     const requestedMonths = context.req.query("months") ?? "6"
     const months = Number(requestedMonths)
-    if (
-      (requestedAsOf && !isDateOnly(requestedAsOf)) ||
-      !["3", "6", "12"].includes(requestedMonths)
-    ) {
+    if (!isReportDate(asOf) || !["3", "6", "12"].includes(requestedMonths)) {
       return context.json({ error: "invalid_request" }, 400)
     }
 
-    const asOf = requestedAsOf ?? todayDateOnly()
     const through = addDateOnlyDays(asOf, 30)
     const [settings, result] = await Promise.all([
       context.env.DB.prepare(

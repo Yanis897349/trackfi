@@ -167,11 +167,12 @@ export function renewalCalendarQueryOptions(month: string) {
 }
 
 export function subscriptionSummaryQueryOptions() {
+  const asOf = localDate()
   return {
-    queryKey: ["subscription-summary", localDate()],
+    queryKey: ["subscription-summary", asOf],
     queryFn: () =>
       apiFetch<{ summary: SubscriptionSummary }>(
-        `/api/subscriptions/summary?asOf=${localDate()}`
+        `/api/subscriptions/summary?asOf=${asOf}`
       ),
   }
 }

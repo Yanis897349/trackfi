@@ -1,3 +1,9 @@
+import {
+  currencyFractionDigits,
+  decimalAmount,
+  formatMinorUnits,
+} from "@trackfi/localization"
+
 import { intlLocale } from "./i18n"
 
 export function currencySymbol(currency: string) {
@@ -23,11 +29,7 @@ export function formatCompactMoney(amountMinor: number, currency: string) {
 }
 
 export function formatMoney(amountMinor: number, currency: string) {
-  const fractionDigits = currencyFractionDigits(currency)
-  return new Intl.NumberFormat(intlLocale(), {
-    style: "currency",
-    currency,
-  }).format(amountMinor / 10 ** fractionDigits)
+  return formatMinorUnits(amountMinor, currency, intlLocale())
 }
 
 export function formatSignedMoney(amountMinor: number, currency: string) {
@@ -43,11 +45,22 @@ export function formatSignedPercent(value: number, fractionDigits = 1) {
   return `${sign}${Math.abs(value).toFixed(fractionDigits)}%`
 }
 
-function currencyFractionDigits(currency: string) {
-  return (
-    new Intl.NumberFormat(intlLocale(), {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  )
+export function moneyInput(currency: string) {
+  const digits = currencyFractionDigits(currency)
+  return {
+    step: 1 / 10 ** digits,
+    format(amountMinor: number | null) {
+      return amountMinor === null ? "" : decimalAmount(amountMinor, digits)
+    },
+    parse(value: string) {
+      const match = /^(\d*)(?:\.(\d*))?$/.exec(value.trim())
+      if (!match) return null
+      const [, whole = "", fraction = ""] = match
+      if (/[1-9]/.test(fraction.slice(digits))) return null
+      const minor = Number(
+        whole + fraction.slice(0, digits).padEnd(digits, "0")
+      )
+      return Number.isSafeInteger(minor) && minor > 0 ? minor : null
+    },
+  }
 }

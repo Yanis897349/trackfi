@@ -10,6 +10,83 @@ import {
 import "../support/setup"
 
 describe("expenses", () => {
+  it("forecasts with unrounded spending through the requested day", async () => {
+    const cookie = await createUserSession()
+    await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "EUR" },
+    })
+    for (const [transactionDate, amountMinor] of [
+      ["2025-01-01", 100],
+      ["2025-01-16", 50],
+      ["2025-02-01", 200],
+    ] as const) {
+      const response = await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({ transactionDate, amountMinor }),
+      })
+      expect(response.status).toBe(201)
+    }
+
+    const read = async (asOf: string) =>
+      (await userApi(`/api/expenses/summary?asOf=${asOf}`, cookie)).json()
+    await expect(read("2025-01-03")).resolves.toMatchObject({
+      summary: { spentMinor: 100, dailyPaceMinor: 33, forecastMinor: 1033 },
+    })
+    await expect(read("2025-01-31")).resolves.toMatchObject({
+      summary: { spentMinor: 150, dailyPaceMinor: 5, forecastMinor: 150 },
+    })
+  })
+
+  it("carries only the previous period's unspent budget into a February reset", async () => {
+    const cookie = await createUserSession()
+    await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "EUR" },
+    })
+    const settings = await userApi("/api/expenses/settings", cookie, {
+      method: "PATCH",
+      body: {
+        monthlyBudgetMinor: 1000,
+        dailyTargetMinor: null,
+        resetDay: 28,
+        rolloverEnabled: true,
+        approachingThreshold: 80,
+        limitThreshold: 100,
+      },
+    })
+    expect(settings.status).toBe(200)
+    for (const [transactionDate, amountMinor] of [
+      ["2025-01-27", 500],
+      ["2025-01-28", 100],
+      ["2025-02-27", 200],
+      ["2025-02-28", 400],
+    ] as const) {
+      const response = await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({ transactionDate, amountMinor }),
+      })
+      expect(response.status).toBe(201)
+    }
+    const report = await userApi(
+      "/api/expenses/summary?asOf=2025-03-01",
+      cookie
+    )
+    await expect(report.json()).resolves.toMatchObject({
+      summary: {
+        period: {
+          start: "2025-02-28",
+          end: "2025-03-27",
+          elapsedDays: 2,
+          totalDays: 28,
+        },
+        spentMinor: 400,
+        rolloverMinor: 700,
+        effectiveBudgetMinor: 1700,
+      },
+    })
+  })
+
   it("manages expense transactions, budgets, receipts, and user isolation", async () => {
     const cookie = await createUserSession()
     expect(

@@ -82,8 +82,8 @@ export function ExpenseForm({
                 id="expense-amount"
                 required
                 type="number"
-                min={1 / form.divisor}
-                step={1 / form.divisor}
+                min={form.amountStep}
+                step={form.amountStep}
                 className="h-10 pl-8"
                 placeholder="0.00"
                 value={form.values.amount}

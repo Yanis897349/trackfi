@@ -205,6 +205,47 @@ describe("dashboard overview", () => {
     ).toEqual(new Set(["expenses", "revenue", "subscriptions"]))
   })
 
+  it("includes the comparison period and next-month preview outside the visible range", async () => {
+    const cookie = await createUserSession()
+    await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "EUR" },
+    })
+    for (const transactionDate of [
+      "2024-06-30",
+      "2024-07-01",
+      "2024-07-29",
+      "2024-08-31",
+      "2024-09-30",
+    ]) {
+      const response = await userApi("/api/expenses", cookie, {
+        method: "POST",
+        body: expenseBody({ transactionDate, amountMinor: 125 }),
+      })
+      expect(response.status).toBe(201)
+    }
+
+    const overview = await userApi(
+      "/api/dashboard/overview?from=2024-08-01&to=2024-08-31",
+      cookie
+    )
+    await expect(overview.json()).resolves.toMatchObject({
+      overview: {
+        totals: { netPositionMinor: -125, previousNetPositionMinor: -250 },
+      },
+    })
+    const calendar = await userApi(
+      "/api/dashboard/calendar?month=2024-08",
+      cookie
+    )
+    await expect(calendar.json()).resolves.toMatchObject({
+      calendar: {
+        activities: [{ date: "2024-07-29" }, { date: "2024-08-31" }],
+        nextMonth: { firstActivity: { date: "2024-09-30" } },
+      },
+    })
+  })
+
   it("validates ranges, requires authentication, and isolates users", async () => {
     const unauthorized = await exports.default.fetch(
       new Request(

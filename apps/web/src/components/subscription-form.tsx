@@ -68,8 +68,8 @@ export function SubscriptionForm({
               className="h-10 px-3"
               type="number"
               placeholder="0.00"
-              min={1 / form.divisor}
-              step={1 / form.divisor}
+              min={form.amountStep}
+              step={form.amountStep}
               value={form.values.amount}
               onChange={(event) => form.setValue("amount", event.target.value)}
               required

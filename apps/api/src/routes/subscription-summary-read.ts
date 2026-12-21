@@ -3,7 +3,7 @@ import type { Hono } from "hono"
 import { requireUser } from "../authorization"
 import {
   addDateOnlyDays,
-  isDateOnly,
+  isReportDate,
   subtractUtcCalendarMonth,
   todayDateOnly,
 } from "../date"
@@ -22,12 +22,11 @@ export function registerSubscriptionSummaryRoute(app: Hono<AppEnv>) {
   app.get("/api/subscriptions/summary", async (context) => {
     const user = await requireUser(context)
     if (user instanceof Response) return user
-    const requestedAsOf = context.req.query("asOf")
-    if (requestedAsOf && !isDateOnly(requestedAsOf)) {
+    const asOf = context.req.query("asOf") ?? todayDateOnly()
+    if (!isReportDate(asOf)) {
       return context.json({ error: "invalid_request" }, 400)
     }
 
-    const asOf = requestedAsOf ?? todayDateOnly()
     const [settings, result] = await Promise.all([
       context.env.DB.prepare(
         "SELECT currency FROM user_settings WHERE user_id = ?"
@@ -66,7 +65,9 @@ export function registerSubscriptionSummaryRoute(app: Hono<AppEnv>) {
           subscription.amountMinor,
       0
     )
-    const comparisonAt = subtractUtcCalendarMonth(new Date()).toISOString()
+    const comparisonAt = subtractUtcCalendarMonth(
+      new Date(`${asOf}T23:59:59.999Z`)
+    ).toISOString()
     let monthlyComparison: { previousMonthlyEquivalentMinor: number } | null =
       null
     if (settings?.currency) {

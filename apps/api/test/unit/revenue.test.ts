@@ -43,6 +43,26 @@ describe("revenue calculations", () => {
     )
   })
 
+  it("shows a third biweekly payment in January, as in the README", () => {
+    const forecast = revenueForecast(
+      [
+        {
+          amountMinor: 100_000,
+          scheduleType: "scheduled",
+          cadence: "biweekly",
+          paymentAnchor: "2024-01-01",
+        },
+      ],
+      "2024-01-16",
+      3
+    )
+    expect(forecast.series).toEqual([
+      { month: "2024-01", amountMinor: 300_000 },
+      { month: "2024-02", amountMinor: 200_000 },
+      { month: "2024-03", amountMinor: 200_000 },
+    ])
+  })
+
   it("includes one-time revenue only on its payment date", () => {
     expect(nextRevenuePaymentDate("2024-02-10", "once", "2024-02-01")).toBe(
       "2024-02-10"

@@ -1,4 +1,8 @@
-import type { Locale } from "@trackfi/localization"
+import {
+  currencyFractionDigits,
+  formatMinorUnits,
+  type Locale,
+} from "@trackfi/localization"
 
 export function intlLocale(locale: Locale) {
   return locale === "fr" ? "fr-FR" : "en-US"
@@ -9,20 +13,11 @@ export function formatCurrencyMinor(
   currency: string,
   locale: Locale
 ) {
-  const formatter = new Intl.NumberFormat(intlLocale(locale), {
-    style: "currency",
-    currency,
-  })
-  return formatter.format(amountMinor / currencyMinorUnitScale(currency))
+  return formatMinorUnits(amountMinor, currency, intlLocale(locale))
 }
 
 export function currencyMinorUnitScale(currency: string) {
-  const fractionDigits =
-    new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  return 10 ** fractionDigits
+  return 10 ** currencyFractionDigits(currency)
 }
 
 export function formatDateOnlyRange(

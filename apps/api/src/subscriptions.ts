@@ -58,13 +58,11 @@ export function nextOccurrenceDate(
   const current = dateOnlyParts(asOf)
   const elapsedMonths =
     (current.year - anchor.year) * 12 + current.month - anchor.month
-  let periods = Math.max(0, Math.floor(elapsedMonths / interval))
-  let candidate = addDateOnlyMonths(billingAnchor, periods * interval)
-  while (candidate < asOf) {
-    periods += 1
-    candidate = addDateOnlyMonths(billingAnchor, periods * interval)
-  }
-  return candidate
+  const periods = Math.floor(elapsedMonths / interval)
+  const candidate = addDateOnlyMonths(billingAnchor, periods * interval)
+  return candidate < asOf
+    ? addDateOnlyMonths(billingAnchor, (periods + 1) * interval)
+    : candidate
 }
 
 export function annualEquivalentMinor(
@@ -113,6 +111,7 @@ export function occurrenceDatesInRange(
   let candidate = nextOccurrenceDate(billingAnchor, cadence, from)
   while (candidate <= through) {
     dates.push(candidate)
+    if (candidate === through) break
     candidate = nextOccurrenceDate(
       billingAnchor,
       cadence,

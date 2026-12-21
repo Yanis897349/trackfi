@@ -44,8 +44,8 @@ export function RevenueFormSchedule({
               className="h-[42px] pr-3 pl-8"
               type="number"
               placeholder="0.00"
-              min={1 / form.divisor}
-              step={1 / form.divisor}
+              min={form.amountStep}
+              step={form.amountStep}
               value={form.values.amount}
               onChange={(event) => form.setValue("amount", event.target.value)}
               required

@@ -69,6 +69,32 @@ export function findNotificationDelivery(
     .first<NotificationDeliveryRow>()
 }
 
+// A worker can stop mid-send. A later delivery may take over a stale attempt,
+// but only the owner of the current attempt may write its outcome.
+export function claimNotificationEmail(
+  database: D1Database,
+  notificationId: string,
+  leaseSeconds: number
+) {
+  const now = new Date()
+  const expiredAt = new Date(now.getTime() - leaseSeconds * 1000)
+  return database
+    .prepare(
+      `UPDATE notification_deliveries SET status = 'sending',
+      attempt_count = attempt_count + 1, last_attempt_at = ?, updated_at = ?
+    WHERE notification_id = ? AND channel = 'email' AND status != 'sent'
+      AND (status != 'sending' OR last_attempt_at IS NULL OR last_attempt_at <= ?)
+    RETURNING attempt_count`
+    )
+    .bind(
+      now.toISOString(),
+      now.toISOString(),
+      notificationId,
+      expiredAt.toISOString()
+    )
+    .first<number>("attempt_count")
+}
+
 export function findNotificationEmail(
   database: D1Database,
   notificationId: string

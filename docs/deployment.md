@@ -44,6 +44,9 @@ All three are public browser configuration. Keep secrets out of `VITE_*`.
 - Check `/health` and `/api/config` on the Worker and `/en` and `/fr` on Pages.
   Verify sign-in, a receipt round trip and a budget alert with a test account.
   Inspect the one-minute reconciliation trigger, queue retries and dead letters.
+- For a stalled alert, check `notification_deliveries` by notification ID.
+  A worker can reclaim a `sending` attempt after two minutes. Retry with the
+  same ID to preserve the provider’s idempotency key.
 - If a release fails, disable further deployments and inspect the first failed
   step. Revert to a compatible application version or fix forward. A code
   rollback leaves applied D1 migrations in place.

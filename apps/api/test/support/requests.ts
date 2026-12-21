@@ -146,14 +146,14 @@ export function userApi(
 export function userMultipartApi(
   path: string,
   cookie: string,
-  data: { payload: unknown; receipt?: File }
+  data: { method?: "POST" | "PATCH"; payload: unknown; receipt?: File }
 ) {
   const form = new FormData()
   form.set("payload", JSON.stringify(data.payload))
   if (data.receipt) form.set("receipt", data.receipt)
   return exports.default.fetch(
     new Request(`https://trackfi.test${path}`, {
-      method: "POST",
+      method: data.method ?? "POST",
       headers: { Cookie: cookie, Origin: "http://localhost:5173" },
       body: form,
     })

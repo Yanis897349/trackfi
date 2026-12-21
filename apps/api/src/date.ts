@@ -17,6 +17,16 @@ export function isDateOnly(value: string) {
   )
 }
 
+// Reports compare up to 366 prior days and can step one annual recurrence
+// beyond a 12-month forecast. Keep every generated date in YYYY-MM-DD.
+export function isReportDate(value: string) {
+  return (
+    isDateOnly(value) &&
+    isDateOnly(addDateOnlyDays(value, -366)) &&
+    isDateOnly(addDateOnlyMonths(value, 24))
+  )
+}
+
 export function dateOnlyParts(value: string): DateOnlyParts {
   const [year, month, day] = value.split("-").map(Number)
   return { year: year!, month: month! - 1, day: day! }
@@ -77,6 +87,7 @@ export function monthEndDatesInRange(from: string, to: string) {
   while (month <= finalMonth) {
     const monthEnd = monthEndDateOnly(`${month}-01`)
     if (monthEnd >= from && monthEnd <= to) dates.push(monthEnd)
+    if (month === finalMonth) break
     month = addCalendarMonths(month, 1)
   }
   return dates

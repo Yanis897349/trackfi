@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 
-import { intlLocale } from "../lib/i18n"
+import { moneyInput } from "../lib/currency"
 import { m } from "../lib/i18n"
 
 import type {
@@ -29,16 +29,9 @@ export function useSubscriptionForm({
   subscription: Subscription | null
   onSubmit(input: SubscriptionInput): void
 }) {
-  const fractionDigits =
-    new Intl.NumberFormat(intlLocale(), {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  const divisor = 10 ** fractionDigits
+  const money = moneyInput(currency)
   const [values, setValues] = useState<SubscriptionFormValues>(() => ({
-    amount: subscription
-      ? (subscription.amountMinor / divisor).toFixed(fractionDigits)
-      : "",
+    amount: money.format(subscription?.amountMinor ?? null),
     billingAnchor: subscription?.nextRenewalDate ?? "",
     cadence: subscription?.cadence ?? "monthly",
     category: subscription?.category ?? "software",
@@ -59,23 +52,20 @@ export function useSubscriptionForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const numericAmount = Number(values.amount)
-    if (
-      !values.name.trim() ||
-      !values.billingAnchor ||
-      !Number.isFinite(numericAmount) ||
-      numericAmount <= 0
-    ) {
+    const amountMinor = money.parse(values.amount)
+    if (!values.name.trim() || !values.billingAnchor || amountMinor === null) {
       setValidation(m.subscriptions_validation())
       return
     }
     setValidation("")
     onSubmit({
       name: values.name.trim(),
-      amountMinor: Math.round(numericAmount * divisor),
+      amountMinor,
       cadence: values.cadence,
       billingAnchor:
-        subscription && !billingAnchorChanged
+        subscription &&
+        !billingAnchorChanged &&
+        values.cadence === subscription.cadence
           ? subscription.billingAnchor
           : values.billingAnchor,
       category: values.category,
@@ -84,5 +74,5 @@ export function useSubscriptionForm({
     })
   }
 
-  return { divisor, setValue, submit, validation, values }
+  return { amountStep: money.step, setValue, submit, validation, values }
 }
