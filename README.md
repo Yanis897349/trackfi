@@ -1,140 +1,48 @@
 # Trackfi
 
-Trackfi is a finance tracker for managing subscriptions, planned expenses,
-recurring revenue, recurring investments, and long-term financial growth
-projections.
+Trackfi puts subscription renewals, spending and expected income on one calendar.
+Set a monthly budget, attach receipts and forecast the next 3, 6 or 12 months of revenue.
+The app supports English and French.
 
-## Local setup
+## How the forecast works
 
-Install [mise](https://mise.jdx.dev/), then run:
+A €1,000 payment every two weeks starting January 1, 2024 falls on January 1,
+15 and 29. The forecast shows €3,000 for January and €2,000 each for February
+and March. A monthly average would hide that third January payment.
+
+The [forecast](apps/api/src/revenue.ts) counts scheduled payments in each
+calendar month, including the full current month. Each variable source adds
+one monthly estimate. [Tests](apps/api/test/unit/revenue.test.ts) cover one-time
+income, leap days and year boundaries.
+
+## Run locally
+
+Install [mise](https://mise.jdx.dev/). From the repository root, review
+[the tool versions](mise.toml) and trust them if prompted.
 
 ```sh
 mise install
 mise exec -- pnpm install --frozen-lockfile
-cp apps/api/.dev.vars.example apps/api/.dev.vars
-cp apps/web/.env.local.example apps/web/.env.local
-mise exec -- pnpm db:migrate:local
+mise exec -- pnpm setup:local
 mise exec -- pnpm dev
 ```
 
-The normal local ports are:
+Open [English](http://localhost:5173/en) or [Français](http://localhost:5173/fr).
+The [API health check](http://localhost:8787/health) should return
+`{"status":"ok","service":"trackfi-api"}`.
+Setup creates missing local config files, generates a development auth secret and
+applies migrations to local D1. A new database starts in waitlist mode.
 
-- Web: `http://localhost:5173`
-- API health: `http://localhost:8787/health`
+[Use the dashboard without sending mail](docs/local-development.md) or
+[configure a Cloudflare deployment](docs/deployment.md).
 
-All browser routes are exposed below an explicit `/en` or `/fr` prefix. The
-unprefixed legacy URLs redirect using the signed-in account preference, then
-the browser preference, with English as the fallback.
+## Change the code
 
-The application starts in waitlist mode. Cloudflare's documented Turnstile test
-keys are included in the example files, but you should replace the auth secret,
-Brandfetch client ID, admin email, and Resend settings. An email listed in
-`ADMIN_EMAILS` is automatically approved after joining the waitlist and
-receives the first admin invitation.
+The [React client](apps/web/src) calls a [Hono Worker](apps/api/src/index.ts).
+D1 stores account data and R2 stores receipts. A queue delivers budget alerts.
+The [UI package](packages/ui/src) owns shared components and
+[localization](packages/localization) owns both message catalogs.
 
-Local D1 data lives under `apps/api/.wrangler` and is isolated per Conductor
-workspace. The Conductor Development action also assigns distinct web and API
-ports automatically.
-
-Useful commands:
-
-```sh
-pnpm format
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm check
-pnpm db:migrate:local
-```
-
-`pnpm check` is the CI-equivalent command: formatting, linting, type checking, tests, and production builds.
-
-## Cloudflare deployment
-
-GitHub Actions runs checks on every pull request and push. Production deployment is intentionally disabled until Cloudflare is bootstrapped.
-
-1. Authenticate locally with `pnpm exec wrangler login`.
-2. Create D1 and replace the placeholder `database_id` in
-   `apps/api/wrangler.jsonc` with the returned UUID:
-
-   ```sh
-   pnpm --filter @trackfi/api exec wrangler d1 create trackfi-db
-   ```
-
-3. Create the Direct Upload Pages project:
-
-   ```sh
-   pnpm exec wrangler pages project create trackfi-web --production-branch main
-   ```
-
-4. Create a Turnstile widget for the web hostname and record its site and secret
-   keys.
-5. Verify a Resend sending domain and choose a sender such as
-   `Trackfi <hello@updates.example.com>`.
-6. Configure Worker secrets on the production `trackfi-api` Worker (not as
-   GitHub Actions secrets). From the repository root, add each one with:
-
-   ```sh
-   mise exec -- pnpm --filter @trackfi/api exec wrangler secret put BETTER_AUTH_SECRET
-   mise exec -- pnpm --filter @trackfi/api exec wrangler secret put RESEND_API_KEY
-   mise exec -- pnpm --filter @trackfi/api exec wrangler secret put TURNSTILE_SECRET_KEY
-   ```
-
-   - Secrets: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`
-
-   The non-secret production values `APP_ORIGIN`, `AUTH_BASE_URL`, `EMAIL_FROM`,
-   and `ADMIN_EMAILS` are versioned in `apps/api/wrangler.jsonc`. Update that
-   file when the production domains, sender, or administrators change. Generate
-   `BETTER_AUTH_SECRET` with at least 32 random characters.
-
-7. Create a least-privilege Cloudflare API token scoped to the target account
-   with Workers Scripts, Pages, and D1 edit permissions.
-8. Create a protected GitHub environment named `production` and add:
-   - `CLOUDFLARE_ACCOUNT_ID`
-   - `CLOUDFLARE_API_TOKEN`
-9. Add these repository Actions variables:
-
-   - `CLOUDFLARE_DEPLOY_ENABLED=true`
-   - `BRANDFETCH_CLIENT_ID` set to the public Brandfetch client ID
-   - `TRACKFI_API_URL` set to the public Worker origin
-   - `TURNSTILE_SITE_KEY` set to the public widget key
-
-The web build exposes the public Brandfetch client ID as
-`VITE_BRANDFETCH_CLIENT_ID` and loads logos directly from Brandfetch's Logo API.
-This lets Brandfetch receive the application origin required by its hotlinking
-policy without an extra Worker request. When Brandfetch is unavailable or has
-no matching logo, Trackfi falls back to service initials without disabling
-subscription features.
-
-After checks pass on `main`, CI applies pending D1 migrations, deploys the
-`trackfi-api` Worker, and uploads `apps/web/dist` together with the Pages
-Functions in `apps/web/functions` to the `trackfi-web` Pages project. The
-Pages Function uses the `API_URL` variable in `apps/web/wrangler.jsonc`; keep it
-aligned with the browser's `VITE_API_URL`/`TRACKFI_API_URL`. The first Worker
-deployment creates the Worker project automatically.
-
-To apply migrations manually:
-
-```sh
-pnpm db:migrate:remote
-```
-
-For local deployment validation without changing Cloudflare state, run:
-
-```sh
-pnpm --filter @trackfi/api build
-pnpm --filter @trackfi/web build
-pnpm --filter @trackfi/web build:functions
-```
-
-## Troubleshooting
-
-- Run commands through `mise exec --` if your shell has a different Node or pnpm active.
-- A frozen install failure means `pnpm-lock.yaml` is out of sync; update dependencies intentionally and commit the resulting lockfile.
-- `D1_ERROR: no such table` means local or remote migrations have not been applied.
-- Authentication configuration errors usually mean `BETTER_AUTH_SECRET`, `APP_ORIGIN`, or `AUTH_BASE_URL` is missing or has the wrong origin.
-- Resend requires a verified sender domain in production; `onboarding@resend.dev` is only suitable for initial testing.
-- Missing brand logos usually mean the `BRANDFETCH_CLIENT_ID` GitHub Actions variable was absent when the web application was built.
-- If a Conductor service reports a busy port, start it through the Development action so it receives the workspace's allocated ports.
-- If deployment is skipped, verify the repository variable is exactly `CLOUDFLARE_DEPLOY_ENABLED=true` and the production environment contains both Cloudflare secrets.
+Run `mise exec -- pnpm check` for formatting, lint, types, tests and builds,
+including the Worker dry run and Pages Functions. See [AGENTS.md](AGENTS.md)
+for focused checks and generated files.
