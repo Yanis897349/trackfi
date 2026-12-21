@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import example from "../../../../examples/biweekly-income.json"
 import {
   nextRevenuePaymentDate,
   revenueAnnualEquivalentMinor,
@@ -43,24 +44,20 @@ describe("revenue calculations", () => {
     )
   })
 
-  it("shows a third biweekly payment in January, as in the README", () => {
+  it("reproduces all 12 months of the public biweekly example", () => {
     const forecast = revenueForecast(
       [
         {
-          amountMinor: 100_000,
+          amountMinor: example.paymentMinor,
           scheduleType: "scheduled",
           cadence: "biweekly",
-          paymentAnchor: "2024-01-01",
+          paymentAnchor: example.paymentAnchor,
         },
       ],
       "2024-01-16",
-      3
+      12
     )
-    expect(forecast.series).toEqual([
-      { month: "2024-01", amountMinor: 300_000 },
-      { month: "2024-02", amountMinor: 200_000 },
-      { month: "2024-03", amountMinor: 200_000 },
-    ])
+    expect(forecast.series).toEqual(example.series)
   })
 
   it("includes one-time revenue only on its payment date", () => {

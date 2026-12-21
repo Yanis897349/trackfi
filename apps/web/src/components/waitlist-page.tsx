@@ -3,13 +3,15 @@ import { PlusIcon } from "lucide-react"
 import { buttonVariants } from "@trackfi/ui/components/button"
 import { cn } from "@trackfi/ui/lib/utils"
 
+import { forecastExample } from "../lib/forecast-example"
 import { localizeHref, m } from "../lib/i18n"
 import { TrackfiBrand } from "./trackfi-brand"
-import { WaitlistPromise } from "./waitlist-promise"
+import { WaitlistForecast } from "./waitlist-forecast"
 import { WaitlistProductPreview } from "./waitlist-product-preview"
 import { WaitlistSignup, waitlistButtonClassName } from "./waitlist-signup"
 
 export function WaitlistPage() {
+  const forecast = forecastExample()
   return (
     <main className="min-h-svh bg-[#f8f8f7] p-4 text-[#111318]">
       <div className="mx-auto flex w-full max-w-[1408px] flex-col gap-4">
@@ -36,7 +38,7 @@ export function WaitlistPage() {
           </div>
         </nav>
 
-        <section className="grid gap-12 rounded-2xl bg-[#111318] px-6 py-10 text-white sm:px-10 sm:py-12 lg:min-h-[650px] lg:grid-cols-[minmax(0,610px)_minmax(0,1fr)] lg:gap-10 lg:px-14 lg:py-[52px]">
+        <section className="grid gap-12 rounded-2xl bg-[#111318] px-6 py-10 text-white sm:px-10 sm:py-12 lg:min-h-[650px] lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1fr)] lg:gap-8 lg:py-[52px] xl:gap-10 xl:px-14">
           <div className="flex min-w-0 flex-col justify-between gap-16">
             <div className="space-y-5">
               <p className="flex items-center gap-2.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[#a1a1aa] uppercase">
@@ -57,11 +59,11 @@ export function WaitlistPage() {
           </div>
 
           <div className="hidden min-w-0 items-center md:flex">
-            <WaitlistProductPreview />
+            <WaitlistProductPreview forecast={forecast} />
           </div>
         </section>
 
-        <WaitlistPromise />
+        <WaitlistForecast forecast={forecast} />
       </div>
     </main>
   )

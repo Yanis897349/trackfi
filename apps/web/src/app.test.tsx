@@ -44,10 +44,22 @@ describe("Trackfi public application", () => {
     )
     expect(
       screen.getByRole("img", {
-        name: "Trackfi dashboard preview with financial metrics, a growth chart, and upcoming payments.",
+        name: /Three payments in January, July and December/,
       })
     ).toBeInTheDocument()
     expect(document.title).toBe("Money, seen clearly. · Trackfi")
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
+      "content",
+      screen.getByText(/Track subscriptions and expenses/).textContent
+    )
+    expect(
+      screen.getAllByRole("definition").map((row) => row.textContent)
+    ).toEqual(["€3,000", "€2,000", "€2,000"])
+    expect(screen.getAllByRole("term").map((row) => row.textContent)).toEqual([
+      "January",
+      "February",
+      "March",
+    ])
     expect(document.querySelector('meta[name="robots"]')).toHaveAttribute(
       "content",
       "index,follow"
@@ -78,6 +90,20 @@ describe("Trackfi public application", () => {
     ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe("fr")
     expect(document.title).toBe("L’argent, en toute clarté. · Trackfi")
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
+      "content",
+      screen.getByText(/Suivez vos abonnements et vos dépenses/).textContent
+    )
+    expect(
+      screen
+        .getAllByRole("definition")
+        .map((row) => row.textContent?.replace(/\s/g, " "))
+    ).toEqual(["3 000 €", "2 000 €", "2 000 €"])
+    expect(screen.getAllByRole("term").map((row) => row.textContent)).toEqual([
+      "janvier",
+      "février",
+      "mars",
+    ])
   })
 
   it("renders the login route", async () => {
