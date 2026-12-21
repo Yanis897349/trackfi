@@ -2,7 +2,7 @@ import type { Hono } from "hono"
 import { z } from "zod"
 
 import { requireUser } from "../authorization"
-import { isDateOnly, todayDateOnly } from "../date"
+import { isReportDate, todayDateOnly } from "../date"
 import {
   listSubscriptionRows,
   serializeSubscription,
@@ -41,20 +41,19 @@ export function registerSubscriptionListRoute(app: Hono<AppEnv>) {
       .min(1)
       .max(100)
       .safeParse(context.req.query("pageSize") ?? "25")
-    const requestedAsOf = context.req.query("asOf")
+    const asOf = context.req.query("asOf") ?? todayDateOnly()
     if (
       !filter.success ||
       (category && !category.success) ||
       (cadence && !cadence.success) ||
       !page.success ||
       !pageSize.success ||
-      (requestedAsOf && !isDateOnly(requestedAsOf))
+      !isReportDate(asOf)
     ) {
       return context.json({ error: "invalid_request" }, 400)
     }
 
     const query = (context.req.query("q") ?? "").trim().toLocaleLowerCase()
-    const asOf = requestedAsOf ?? todayDateOnly()
     const result = await listSubscriptionRows(context.env.DB, user.id)
     const subscriptions = result.results
       .filter((subscription) => {

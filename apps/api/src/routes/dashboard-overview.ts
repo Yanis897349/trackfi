@@ -3,8 +3,11 @@ import { z } from "zod"
 
 import { requireUser } from "../authorization"
 import { readDashboardData } from "../dashboard-data"
-import { dashboardOverview } from "../dashboard-overview"
-import { dateOnlyDayDifference, isDateOnly } from "../date"
+import {
+  dashboardOverview,
+  dashboardOverviewRange,
+} from "../dashboard-overview"
+import { dateOnlyDayDifference, isReportDate } from "../date"
 import type { AppEnv } from "../types"
 
 export function registerDashboardOverviewRoute(app: Hono<AppEnv>) {
@@ -28,8 +31,8 @@ export function registerDashboardOverviewRoute(app: Hono<AppEnv>) {
     if (
       !from ||
       !to ||
-      !isDateOnly(from) ||
-      !isDateOnly(to) ||
+      !isReportDate(from) ||
+      !isReportDate(to) ||
       from > to ||
       dateOnlyDayDifference(from, to) > 365 ||
       !page.success ||
@@ -38,15 +41,18 @@ export function registerDashboardOverviewRoute(app: Hono<AppEnv>) {
       return context.json({ error: "invalid_request" }, 400)
     }
 
-    const data = await readDashboardData(context.env.DB, user.id)
+    const range = dashboardOverviewRange(from, to)
+    const data = await readDashboardData(context.env.DB, user.id, {
+      from: range.previousFrom,
+      to,
+    })
 
     return context.json({
       overview: dashboardOverview({
         rows: data.rows,
         currency: data.currency,
         expenseSettings: data.expenseSettings,
-        from,
-        to,
+        range,
         page: page.data,
         pageSize: pageSize.data,
       }),

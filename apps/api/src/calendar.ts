@@ -1,6 +1,6 @@
 import { addDateOnlyDays, monthEndDateOnly } from "./date"
 
-export function subscriptionCalendarRange(month: string) {
+export function calendarMonthRange(month: string) {
   const monthStart = `${month}-01`
   const monthEnd = monthEndDateOnly(monthStart)
   const firstWeekday = new Date(`${monthStart}T00:00:00Z`).getUTCDay()

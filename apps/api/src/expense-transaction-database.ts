@@ -8,13 +8,27 @@ const selection = `id, user_id, merchant, amount_minor, transaction_date,
   category, status, reimbursable, notes, receipt_key, receipt_name,
   receipt_content_type, receipt_size, legacy_expense_id, created_at, updated_at`
 
-export function listExpenseRows(database: D1Database, userId: string) {
+export function listExpenseRows(
+  database: D1Database,
+  userId: string,
+  { from, to }: { from: string | undefined; to: string | undefined }
+) {
+  const conditions = ["user_id = ?"]
+  const values = [userId]
+  if (from !== undefined) {
+    conditions.push("transaction_date >= ?")
+    values.push(from)
+  }
+  if (to !== undefined) {
+    conditions.push("transaction_date <= ?")
+    values.push(to)
+  }
   return database
     .prepare(
       `SELECT ${selection} FROM expense_transactions
-      WHERE user_id = ? ORDER BY transaction_date DESC, created_at DESC`
+      WHERE ${conditions.join(" AND ")} ORDER BY transaction_date DESC, created_at DESC`
     )
-    .bind(userId)
+    .bind(...values)
     .all<ExpenseRow>()
 }
 

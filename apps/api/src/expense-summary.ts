@@ -1,6 +1,6 @@
 import {
   addDateOnlyDays,
-  addDateOnlyMonths,
+  addCalendarMonths,
   dateOnlyDayDifference,
   dateOnlyParts,
 } from "./date"
@@ -11,12 +11,12 @@ import {
 } from "./expense-database"
 
 export function expensePeriod(asOf: string, resetDay: number) {
-  const parts = dateOnlyParts(asOf)
-  const month = `${parts.year.toString().padStart(4, "0")}-${(parts.month + 1)
-    .toString()
-    .padStart(2, "0")}-${resetDay.toString().padStart(2, "0")}`
-  const start = parts.day >= resetDay ? month : addDateOnlyMonths(month, -1)
-  const nextStart = addDateOnlyMonths(start, 1)
+  // Budget resets stay on days 1–28, even when the 28th ends February.
+  const month = asOf.slice(0, 7)
+  const day = String(resetDay).padStart(2, "0")
+  const offset = dateOnlyParts(asOf).day < resetDay ? -1 : 0
+  const start = `${addCalendarMonths(month, offset)}-${day}`
+  const nextStart = `${addCalendarMonths(month, offset + 1)}-${day}`
   return {
     start,
     end: addDateOnlyDays(nextStart, -1),
@@ -29,9 +29,8 @@ export async function readExpenseSummary(
   userId: string,
   asOf: string
 ) {
-  const [settingsRow, expenseResult, currency] = await Promise.all([
+  const [settingsRow, currency] = await Promise.all([
     readExpenseSettings(database, userId),
-    listExpenseRows(database, userId),
     database
       .prepare("SELECT currency FROM user_settings WHERE user_id = ?")
       .bind(userId)
@@ -39,32 +38,29 @@ export async function readExpenseSummary(
   ])
   const settings = serializeExpenseSettings(settingsRow)
   const period = expensePeriod(asOf, settings.resetDay)
-  const previous = expensePeriod(
-    addDateOnlyDays(period.start, -1),
-    settings.resetDay
-  )
-  const included = expenseResult.results.filter(
-    (expense) => expense.status !== "declined"
-  )
+  const { monthlyBudgetMinor } = settings
+  const includePrevious =
+    settings.rolloverEnabled && monthlyBudgetMinor !== null
+  const from = includePrevious
+    ? expensePeriod(addDateOnlyDays(period.start, -1), settings.resetDay).start
+    : period.start
+  const { results } = await listExpenseRows(database, userId, {
+    from,
+    to: asOf,
+  })
+  const included = results.filter((expense) => expense.status !== "declined")
   const current = included.filter(
-    (expense) =>
-      expense.transaction_date >= period.start &&
-      expense.transaction_date <= period.end
+    (expense) => expense.transaction_date >= period.start
   )
   const previousSpentMinor = sumAmount(
-    included.filter(
-      (expense) =>
-        expense.transaction_date >= previous.start &&
-        expense.transaction_date <= previous.end
-    )
+    included.filter((expense) => expense.transaction_date < period.start)
   )
   const spentMinor = sumAmount(current)
-  const rolloverMinor =
-    settings.rolloverEnabled && settings.monthlyBudgetMinor
-      ? Math.max(0, settings.monthlyBudgetMinor - previousSpentMinor)
-      : 0
-  const effectiveBudgetMinor = settings.monthlyBudgetMinor
-    ? settings.monthlyBudgetMinor + rolloverMinor
+  const rolloverMinor = includePrevious
+    ? Math.max(0, monthlyBudgetMinor - previousSpentMinor)
+    : 0
+  const effectiveBudgetMinor = monthlyBudgetMinor
+    ? monthlyBudgetMinor + rolloverMinor
     : null
   const totalDays = dateOnlyDayDifference(period.start, period.nextStart)
   const elapsedDays = Math.min(
@@ -73,7 +69,10 @@ export async function readExpenseSummary(
   )
   const remainingDays = Math.max(0, totalDays - elapsedDays)
   const dailyPaceMinor = Math.round(spentMinor / elapsedDays)
-  const forecastMinor = Math.round(dailyPaceMinor * totalDays)
+  const forecastMinor =
+    elapsedDays === totalDays
+      ? spentMinor
+      : Math.round((spentMinor * totalDays) / elapsedDays)
   const remainingMinor =
     effectiveBudgetMinor === null ? null : effectiveBudgetMinor - spentMinor
   const targetToDateMinor =
