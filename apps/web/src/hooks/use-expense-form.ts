@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react"
 
 import { localDate } from "../lib/date"
-import { intlLocale } from "../lib/i18n"
+import { moneyInput } from "../lib/currency"
 import { m } from "../lib/i18n"
 import type {
   Expense,
@@ -29,17 +29,10 @@ export function useExpenseForm({
   expense: Expense | null
   onSubmit(input: ExpenseInput, receipt: File | null): void
 }) {
-  const fractionDigits =
-    new Intl.NumberFormat(intlLocale(), {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  const divisor = 10 ** fractionDigits
+  const money = moneyInput(currency)
   const [values, setValues] = useState<ExpenseFormValues>(() => ({
     merchant: expense?.merchant ?? "",
-    amount: expense
-      ? (expense.amountMinor / divisor).toFixed(fractionDigits)
-      : "",
+    amount: money.format(expense?.amountMinor ?? null),
     transactionDate: expense?.transactionDate ?? localDate(),
     category: expense?.category ?? "entertainment",
     status: expense?.status ?? "pending",
@@ -64,8 +57,8 @@ export function useExpenseForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const amount = Number(values.amount)
-    if (!values.merchant.trim() || !Number.isFinite(amount) || amount <= 0) {
+    const amountMinor = money.parse(values.amount)
+    if (!values.merchant.trim() || amountMinor === null) {
       setValidation(m.expenses_validation())
       return
     }
@@ -77,7 +70,7 @@ export function useExpenseForm({
     onSubmit(
       {
         merchant: values.merchant.trim(),
-        amountMinor: Math.round(amount * divisor),
+        amountMinor,
         transactionDate: values.transactionDate,
         category: values.category,
         status: values.status,
@@ -90,7 +83,7 @@ export function useExpenseForm({
   }
 
   return {
-    divisor,
+    amountStep: money.step,
     receipt,
     removeReceipt,
     selectReceipt,

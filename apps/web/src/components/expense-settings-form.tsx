@@ -4,10 +4,10 @@ import { DateOnlyPicker } from "@trackfi/ui/components/date-only-picker"
 import { Field, FieldError, FieldLabel } from "@trackfi/ui/components/field"
 import { Switch } from "@trackfi/ui/components/switch"
 
-import { currencySymbol } from "../lib/currency"
+import { currencySymbol, moneyInput } from "../lib/currency"
 import { currentMonthDateOnly } from "../lib/date"
 import type { ExpenseSettings } from "../lib/expenses"
-import { dateFnsLocale, intlLocale, m } from "../lib/i18n"
+import { dateFnsLocale, m } from "../lib/i18n"
 import {
   ExpenseMoneyField,
   ExpensePercentField,
@@ -26,21 +26,12 @@ export function ExpenseSettingsForm({
   error: string
   onSave(settings: ExpenseSettings): void
 }) {
-  const fractionDigits =
-    new Intl.NumberFormat(intlLocale(), {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  const divisor = 10 ** fractionDigits
-  const [budget, setBudget] = useState(
-    settings.monthlyBudgetMinor === null
-      ? ""
-      : (settings.monthlyBudgetMinor / divisor).toFixed(fractionDigits)
+  const money = moneyInput(currency)
+  const [budget, setBudget] = useState(() =>
+    money.format(settings.monthlyBudgetMinor)
   )
-  const [dailyTarget, setDailyTarget] = useState(
-    settings.dailyTargetMinor === null
-      ? ""
-      : (settings.dailyTargetMinor / divisor).toFixed(fractionDigits)
+  const [dailyTarget, setDailyTarget] = useState(() =>
+    money.format(settings.dailyTargetMinor)
   )
   const [resetDay, setResetDay] = useState(settings.resetDay)
   const [rolloverEnabled, setRolloverEnabled] = useState(
@@ -56,15 +47,13 @@ export function ExpenseSettingsForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const budgetValue = optionalNumber(budget)
-    const dailyValue = optionalNumber(dailyTarget)
+    const monthlyBudgetMinor = money.parse(budget)
+    const dailyTargetMinor = money.parse(dailyTarget)
     const approaching = Number(approachingThreshold)
     const limit = Number(limitThreshold)
     if (
-      (budgetValue !== null &&
-        (!Number.isFinite(budgetValue) || budgetValue <= 0)) ||
-      (dailyValue !== null &&
-        (!Number.isFinite(dailyValue) || dailyValue <= 0)) ||
+      (budget.trim() && monthlyBudgetMinor === null) ||
+      (dailyTarget.trim() && dailyTargetMinor === null) ||
       !Number.isInteger(approaching) ||
       !Number.isInteger(limit) ||
       approaching < 1 ||
@@ -77,10 +66,8 @@ export function ExpenseSettingsForm({
     setValidation("")
     onSave({
       ...settings,
-      monthlyBudgetMinor:
-        budgetValue === null ? null : Math.round(budgetValue * divisor),
-      dailyTargetMinor:
-        dailyValue === null ? null : Math.round(dailyValue * divisor),
+      monthlyBudgetMinor,
+      dailyTargetMinor,
       resetDay,
       rolloverEnabled,
       approachingThreshold: approaching,
@@ -105,7 +92,7 @@ export function ExpenseSettingsForm({
             label={m.expenses_monthly_budget()}
             value={budget}
             symbol={currencySymbol(currency)}
-            step={1 / divisor}
+            step={money.step}
             onChange={setBudget}
           />
           <ExpenseMoneyField
@@ -113,7 +100,7 @@ export function ExpenseSettingsForm({
             label={m.expenses_daily_target()}
             value={dailyTarget}
             symbol={currencySymbol(currency)}
-            step={1 / divisor}
+            step={money.step}
             onChange={setDailyTarget}
           />
         </div>
@@ -183,8 +170,4 @@ export function ExpenseSettingsForm({
       {(validation || error) && <FieldError>{validation || error}</FieldError>}
     </form>
   )
-}
-
-function optionalNumber(value: string) {
-  return value.trim() ? Number(value) : null
 }
