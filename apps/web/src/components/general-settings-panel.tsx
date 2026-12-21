@@ -109,8 +109,10 @@ function invalidateCurrencyQueries(
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["subscription-summary"] }),
     queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
+    queryClient.invalidateQueries({ queryKey: ["subscription-calendar"] }),
     queryClient.invalidateQueries({ queryKey: ["expense-summary"] }),
     queryClient.invalidateQueries({ queryKey: ["expenses"] }),
+    queryClient.invalidateQueries({ queryKey: ["expense-settings"] }),
     queryClient.invalidateQueries({ queryKey: ["revenue-summary"] }),
     queryClient.invalidateQueries({ queryKey: ["revenue-sources"] }),
     invalidateDashboardQueries(queryClient),

@@ -1,6 +1,7 @@
 import { m } from "./i18n"
 
 const errorMessages: Record<string, () => string> = {
+  currency_amount_out_of_range: m.error_currency_amount_out_of_range,
   currency_required: m.error_currency_required,
   delete_confirmation_required: m.error_delete_confirmation_required,
   email_delivery_failed: m.error_email_delivery_failed,

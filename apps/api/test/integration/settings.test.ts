@@ -35,6 +35,90 @@ describe("settings", () => {
     })
   })
 
+  it("requires confirmation before relabeling a budget even without transactions", async () => {
+    const cookie = await createUserSession()
+    const relabel = (currency: string, confirmRelabel = false) =>
+      userApi("/api/settings", cookie, {
+        method: "PATCH",
+        body: { currency, confirmRelabel },
+      })
+    expect((await relabel("EUR")).status).toBe(200)
+    const budget = await userApi("/api/expenses/settings", cookie, {
+      method: "PATCH",
+      body: {
+        monthlyBudgetMinor: 12550,
+        dailyTargetMinor: 5,
+        resetDay: 1,
+        rolloverEnabled: false,
+        approachingThreshold: 80,
+        limitThreshold: 100,
+      },
+    })
+    expect(budget.status).toBe(200)
+    const conflict = await relabel("JPY")
+    expect(conflict.status).toBe(409)
+    await expect(conflict.json()).resolves.toMatchObject({
+      error: "currency_change_requires_confirmation",
+      expenseCount: 0,
+    })
+    await expect(
+      (await userApi("/api/expenses/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: { monthlyBudgetMinor: 12550, dailyTargetMinor: 5 },
+    })
+    expect((await relabel("JPY", true)).status).toBe(200)
+    await expect(
+      (await userApi("/api/expenses/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: { monthlyBudgetMinor: 126, dailyTargetMinor: 1 },
+    })
+  })
+
+  it("leaves settings and amounts untouched when the new scale exceeds safe integers", async () => {
+    const cookie = await createUserSession()
+    expect(
+      (
+        await userApi("/api/settings", cookie, {
+          method: "PATCH",
+          body: { currency: "JPY" },
+        })
+      ).status
+    ).toBe(200)
+    const budget = await userApi("/api/expenses/settings", cookie, {
+      method: "PATCH",
+      body: {
+        monthlyBudgetMinor: null,
+        dailyTargetMinor: 100_000_000_000_000,
+        resetDay: 1,
+        rolloverEnabled: false,
+        approachingThreshold: 80,
+        limitThreshold: 100,
+      },
+    })
+    expect(budget.status).toBe(200)
+    const response = await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "EUR", locale: "fr", confirmRelabel: true },
+    })
+    expect(response.status).toBe(409)
+    await expect(response.json()).resolves.toMatchObject({
+      error: "currency_amount_out_of_range",
+    })
+    await expect(
+      (await userApi("/api/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: { currency: "JPY", locale: "en" },
+    })
+    await expect(
+      (await userApi("/api/expenses/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: {
+        monthlyBudgetMinor: null,
+        dailyTargetMinor: 100_000_000_000_000,
+      },
+    })
+  })
+
   it("defaults budget emails on and validates persisted preference updates", async () => {
     const cookie = await createUserSession()
 

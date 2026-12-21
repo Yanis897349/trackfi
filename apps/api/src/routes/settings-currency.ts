@@ -6,36 +6,7 @@ export function isSupportedCurrency(currency: string) {
   return supportedCurrencies.has(currency)
 }
 
-export async function getCurrencyRelabelCounts(
-  database: D1Database,
-  userId: string
-) {
-  const [subscriptions, expenses, revenueSources] = await Promise.all([
-    database
-      .prepare("SELECT COUNT(*) AS count FROM subscriptions WHERE user_id = ?")
-      .bind(userId)
-      .first<{ count: number }>(),
-    database
-      .prepare(
-        "SELECT COUNT(*) AS count FROM expense_transactions WHERE user_id = ?"
-      )
-      .bind(userId)
-      .first<{ count: number }>(),
-    database
-      .prepare(
-        "SELECT COUNT(*) AS count FROM revenue_sources WHERE user_id = ?"
-      )
-      .bind(userId)
-      .first<{ count: number }>(),
-  ])
-  return {
-    subscriptions: subscriptions?.count ?? 0,
-    expenses: expenses?.count ?? 0,
-    revenueSources: revenueSources?.count ?? 0,
-  }
-}
-
-export function currencyRelabelStatements(
+export async function getCurrencyRelabelImpact(
   database: D1Database,
   userId: string,
   previousCurrency: string,
@@ -44,6 +15,36 @@ export function currencyRelabelStatements(
   const scale =
     currencyMinorUnitScale(nextCurrency) /
     currencyMinorUnitScale(previousCurrency)
+  const impact = await database
+    .prepare(
+      `SELECT s.count AS subscriptions, e.count AS expenses, r.count AS revenueSources,
+        MAX(s.largest, e.largest, r.largest, COALESCE(b.monthly_budget_minor, 0),
+          COALESCE(b.daily_target_minor, 0)) AS largest
+      FROM (SELECT COUNT(*) AS count, COALESCE(MAX(amount_minor), 0) AS largest
+        FROM subscriptions WHERE user_id = ?1) s
+      CROSS JOIN (SELECT COUNT(*) AS count, COALESCE(MAX(amount_minor), 0) AS largest
+        FROM expense_transactions WHERE user_id = ?1) e
+      CROSS JOIN (SELECT COUNT(*) AS count, COALESCE(MAX(amount_minor), 0) AS largest
+        FROM revenue_sources WHERE user_id = ?1) r
+      LEFT JOIN expense_settings b ON b.user_id = ?1`
+    )
+    .bind(userId)
+    .first<{
+      subscriptions: number
+      expenses: number
+      revenueSources: number
+      largest: number
+    }>()
+  if (!impact) throw new Error("Missing currency relabel totals")
+  return { ...impact, scale }
+}
+
+export function currencyRelabelStatements(
+  database: D1Database,
+  userId: string,
+  scale: number
+) {
+  if (scale === 1) return []
   return [
     database
       .prepare(
