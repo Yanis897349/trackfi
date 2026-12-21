@@ -9,7 +9,7 @@ import type {
   DashboardRows,
 } from "./dashboard-overview-types"
 import type { ExpenseSettingsRow } from "./expense-database-types"
-import { expensePeriod } from "./expense-summary"
+import { expensePeriod } from "./expenses"
 import { percentageChange, sumBy } from "./numbers"
 
 export function dashboardOverviewRange(from: string, to: string) {
