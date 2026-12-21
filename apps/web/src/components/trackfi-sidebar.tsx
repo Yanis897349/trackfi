@@ -17,8 +17,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
-  useSidebar,
 } from "@trackfi/ui/components/sidebar"
+import { useSidebar } from "@trackfi/ui/hooks/use-sidebar"
 import { spring } from "@trackfi/ui/lib/springs"
 
 import type { CurrentUser } from "../lib/api"

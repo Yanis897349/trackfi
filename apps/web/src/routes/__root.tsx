@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router"
 import type { QueryClient } from "@tanstack/react-query"
 import { TooltipProvider } from "@trackfi/ui/components/tooltip"
-import { UiTextProvider } from "@trackfi/ui/components/ui-text"
+import { UiTextProvider } from "@trackfi/ui/hooks/use-ui-text"
 
 import { extractLocaleFromUrl, getLocale, m, shouldRedirect } from "../lib/i18n"
 import { getSession } from "../lib/api"

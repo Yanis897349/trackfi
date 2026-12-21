@@ -18,17 +18,7 @@ const defaultText: UiText = {
 
 const UiTextContext = React.createContext<UiText>(defaultText)
 
-export function UiTextProvider({
-  children,
-  value,
-}: {
-  children: React.ReactNode
-  value: UiText
-}) {
-  return (
-    <UiTextContext.Provider value={value}>{children}</UiTextContext.Provider>
-  )
-}
+export const UiTextProvider = UiTextContext.Provider
 
 export function useUiText() {
   return React.useContext(UiTextContext)
