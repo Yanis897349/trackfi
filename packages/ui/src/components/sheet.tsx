@@ -9,7 +9,7 @@ import { Button } from "@trackfi/ui/components/button"
 import { useControlledOpen } from "@trackfi/ui/hooks/use-controlled-open"
 import { spring } from "@trackfi/ui/lib/springs"
 import { XIcon } from "lucide-react"
-import { useUiText } from "@trackfi/ui/components/ui-text"
+import { useUiText } from "@trackfi/ui/hooks/use-ui-text"
 
 const SheetOpenContext = React.createContext(false)
 

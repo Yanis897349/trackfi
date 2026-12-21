@@ -1,11 +1,3 @@
-import { useMemo } from "react"
-import {
-  createColumnHelper,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table"
-
 import { Badge } from "@trackfi/ui/components/badge"
 import { Button } from "@trackfi/ui/components/button"
 import {
@@ -37,8 +29,6 @@ interface WaitlistAdminTableProps {
   onInvitation: (input: { action: "approve" | "resend"; id: string }) => void
 }
 
-const columnHelper = createColumnHelper<WaitlistEntry>()
-
 export function WaitlistAdminTable({
   entries,
   invitationPending,
@@ -46,61 +36,6 @@ export function WaitlistAdminTable({
   isLoadingVisible,
   onInvitation,
 }: WaitlistAdminTableProps) {
-  const columns = useMemo(
-    () => [
-      columnHelper.accessor("email", {
-        header: m.admin_email(),
-        cell: (info) => <span className="font-medium">{info.getValue()}</span>,
-      }),
-      columnHelper.accessor("created_at", {
-        header: m.admin_joined(),
-        cell: (info) => formatDate(info.getValue()),
-      }),
-      columnHelper.accessor("status", {
-        header: m.common_status(),
-        cell: (info) => <StatusBadge status={info.getValue()} />,
-      }),
-      columnHelper.accessor("invite_delivery_status", {
-        header: m.admin_invitation(),
-        cell: (info) => deliveryLabel(info.getValue()),
-      }),
-      columnHelper.display({
-        id: "actions",
-        header: () => <span className="sr-only">{m.common_actions()}</span>,
-        cell: ({ row }) => {
-          const entry = row.original
-          if (entry.status === "registered") return null
-          return (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="sm"
-                variant={entry.status === "pending" ? "default" : "outline"}
-                disabled={invitationPending}
-                onClick={() =>
-                  onInvitation({
-                    id: entry.id,
-                    action: entry.status === "pending" ? "approve" : "resend",
-                  })
-                }
-              >
-                {entry.status === "pending"
-                  ? m.admin_approve()
-                  : m.admin_resend_invite()}
-              </Button>
-            </div>
-          )
-        },
-      }),
-    ],
-    [invitationPending, onInvitation]
-  )
-  const table = useReactTable({
-    data: entries,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
-
   return (
     <Card>
       <CardHeader>
@@ -109,20 +44,15 @@ export function WaitlistAdminTable({
       <CardContent className="px-0">
         <Table>
           <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
+            <TableRow>
+              <TableHead>{m.admin_email()}</TableHead>
+              <TableHead>{m.admin_joined()}</TableHead>
+              <TableHead>{m.common_status()}</TableHead>
+              <TableHead>{m.admin_invitation()}</TableHead>
+              <TableHead>
+                <span className="sr-only">{m.common_actions()}</span>
+              </TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody
             aria-busy={isLoadingVisible || undefined}
@@ -131,25 +61,45 @@ export function WaitlistAdminTable({
           >
             {isLoading ? (
               <WaitlistAdminTableSkeleton />
-            ) : table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </TableCell>
-                  ))}
+            ) : entries.length ? (
+              entries.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="font-medium">{entry.email}</TableCell>
+                  <TableCell>{formatDate(entry.created_at)}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={entry.status} />
+                  </TableCell>
+                  <TableCell>
+                    {deliveryLabel(entry.invite_delivery_status)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {entry.status !== "registered" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          entry.status === "pending" ? "default" : "outline"
+                        }
+                        disabled={invitationPending}
+                        onClick={() =>
+                          onInvitation({
+                            id: entry.id,
+                            action:
+                              entry.status === "pending" ? "approve" : "resend",
+                          })
+                        }
+                      >
+                        {entry.status === "pending"
+                          ? m.admin_approve()
+                          : m.admin_resend_invite()}
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
+                <TableCell colSpan={5} className="h-24 text-center">
                   {m.admin_no_entries()}
                 </TableCell>
               </TableRow>

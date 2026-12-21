@@ -23,8 +23,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@trackfi/ui/components/sidebar"
+import { useSidebar } from "@trackfi/ui/hooks/use-sidebar"
 import { spring } from "@trackfi/ui/lib/springs"
 import { cn } from "@trackfi/ui/lib/utils"
 

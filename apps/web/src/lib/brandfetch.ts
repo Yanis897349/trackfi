@@ -1,7 +1,5 @@
 const BRANDFETCH_LOGO_URL = "https://cdn.brandfetch.io/domain"
-const BRANDFETCH_CLIENT_ID =
-  import.meta.env.VITE_BRANDFETCH_CLIENT_ID ??
-  (import.meta.env.MODE === "test" ? "brandfetch-test-client-id" : "")
+const BRANDFETCH_CLIENT_ID = import.meta.env.VITE_BRANDFETCH_CLIENT_ID ?? ""
 
 export function brandLogoUrl(
   websiteUrl: string | null,

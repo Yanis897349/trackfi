@@ -85,7 +85,9 @@ describe("Trackfi dashboard application", () => {
       waitlistMode: true,
       session: sessionFor("user"),
     })
-    const { queryClient, router } = createTestRouter("/dashboard")
+    const { queryClient, router } = createTestRouter(
+      "/dashboard?from=2026-08-01&to=2026-08-31"
+    )
 
     render(<App queryClient={queryClient} router={router} />)
 

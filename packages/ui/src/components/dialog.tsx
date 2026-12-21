@@ -9,7 +9,7 @@ import { Button } from "@trackfi/ui/components/button"
 import { useControlledOpen } from "@trackfi/ui/hooks/use-controlled-open"
 import { spring } from "@trackfi/ui/lib/springs"
 import { cn } from "@trackfi/ui/lib/utils"
-import { useUiText } from "@trackfi/ui/components/ui-text"
+import { useUiText } from "@trackfi/ui/hooks/use-ui-text"
 
 const DialogOpenContext = React.createContext(false)
 
