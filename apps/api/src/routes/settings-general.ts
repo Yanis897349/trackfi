@@ -89,7 +89,12 @@ export function registerGeneralSettingsRoutes(app: Hono<AppEnv>) {
           409
         )
       }
-      relabel = currencyRelabelStatements(context.env.DB, user.id, impact.scale)
+      relabel = currencyRelabelStatements(
+        context.env.DB,
+        user.id,
+        existing.currency,
+        impact.scale
+      )
     }
 
     const now = new Date().toISOString()
@@ -99,26 +104,28 @@ export function registerGeneralSettingsRoutes(app: Hono<AppEnv>) {
       VALUES (?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         currency = excluded.currency,
-        updated_at = excluded.updated_at`
-    ).bind(user.id, parsed.data.currency, now, now)
+        updated_at = excluded.updated_at
+      WHERE user_settings.currency = ? OR user_settings.currency = excluded.currency`
+    ).bind(user.id, parsed.data.currency, now, now, existing?.currency ?? null)
     const saveLocale = context.env.DB.prepare(
-      `UPDATE "user" SET locale = ?, updatedAt = ? WHERE id = ?`
-    ).bind(locale, Date.now(), user.id)
+      `UPDATE "user" SET locale = ?, updatedAt = ?
+      WHERE id = (SELECT user_id FROM user_settings WHERE user_id = ? AND currency = ?)`
+    ).bind(locale, Date.now(), user.id, parsed.data.currency)
 
+    const writes = [...relabel, saveSettings, saveLocale]
     if (existing?.currency !== parsed.data.currency) {
-      await context.env.DB.batch([
-        ...relabel,
-        saveSettings,
-        saveLocale,
+      writes.push(
         subscriptionSpendSnapshotStatement(
           context.env.DB,
           user.id,
           parsed.data.currency,
           now
-        ),
-      ])
-    } else {
-      await context.env.DB.batch([saveSettings, saveLocale])
+        )
+      )
+    }
+    const results = await context.env.DB.batch(writes)
+    if (!results[relabel.length]!.meta.changes) {
+      return context.json({ error: "settings_changed" }, 409)
     }
 
     return context.json({

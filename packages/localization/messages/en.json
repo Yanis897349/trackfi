@@ -148,6 +148,7 @@
   "error_invalid_request": "Check the entered values and try again.",
   "error_not_found": "That item no longer exists.",
   "error_rate_limited": "Too many attempts. Please wait a moment and try again.",
+  "error_settings_changed": "The account currency changed in another session. Reload your settings before saving.",
   "error_request_failed": "Something went wrong. Please try again.",
   "error_turnstile_failed": "Please complete the security check and try again.",
   "error_unauthorized": "Sign in to continue.",

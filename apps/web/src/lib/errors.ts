@@ -17,6 +17,7 @@ const errorMessages: Record<string, () => string> = {
   already_registered: m.error_already_registered,
   not_approved: m.error_not_approved,
   rate_limited: m.error_rate_limited,
+  settings_changed: m.error_settings_changed,
   request_failed: m.error_request_failed,
   turnstile_failed: m.error_turnstile_failed,
 }

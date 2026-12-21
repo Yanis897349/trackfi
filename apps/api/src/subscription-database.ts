@@ -158,9 +158,10 @@ export function subscriptionSpendSnapshotStatement(
           ELSE amount_minor
         END
       ), 0) / 12.0) AS INTEGER), ?
-      FROM subscriptions WHERE user_id = ? AND status = 'active'`
+      FROM subscriptions WHERE user_id = ?2 AND status = 'active'
+      HAVING EXISTS (SELECT 1 FROM user_settings WHERE user_id = ?2 AND currency = ?3)`
     )
-    .bind(crypto.randomUUID(), userId, currency, recordedAt, userId)
+    .bind(crypto.randomUUID(), userId, currency, recordedAt)
 }
 
 export function serializeSubscription(row: SubscriptionRow, asOf: string) {

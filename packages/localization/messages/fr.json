@@ -148,6 +148,7 @@
   "error_invalid_request": "Vérifiez les valeurs saisies et réessayez.",
   "error_not_found": "Cet élément n’existe plus.",
   "error_rate_limited": "Trop de tentatives. Patientez un instant avant de réessayer.",
+  "error_settings_changed": "La devise du compte a changé dans une autre session. Actualisez vos paramètres avant de les enregistrer.",
   "error_request_failed": "Une erreur est survenue. Veuillez réessayer.",
   "error_turnstile_failed": "Effectuez la vérification de sécurité et réessayez.",
   "error_unauthorized": "Connectez-vous pour continuer.",

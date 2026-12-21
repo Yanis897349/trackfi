@@ -42,44 +42,49 @@ export async function getCurrencyRelabelImpact(
 export function currencyRelabelStatements(
   database: D1Database,
   userId: string,
+  previousCurrency: string,
   scale: number
 ) {
   if (scale === 1) return []
+  // The confirmation check precedes the transaction. Recheck the source
+  // currency in every write so concurrent requests cannot rescale twice.
+  const owner =
+    "user_id = (SELECT user_id FROM user_settings WHERE user_id = ?2 AND currency = ?3)"
   return [
     database
       .prepare(
         `UPDATE subscriptions
-        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?) AS INTEGER))
-        WHERE user_id = ?`
+        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?1) AS INTEGER))
+        WHERE ${owner}`
       )
-      .bind(scale, userId),
+      .bind(scale, userId, previousCurrency),
     database
       .prepare(
         `UPDATE expense_transactions
-        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?) AS INTEGER))
-        WHERE user_id = ?`
+        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?1) AS INTEGER))
+        WHERE ${owner}`
       )
-      .bind(scale, userId),
+      .bind(scale, userId, previousCurrency),
     database
       .prepare(
         `UPDATE expense_settings SET
           monthly_budget_minor = CASE
             WHEN monthly_budget_minor IS NULL THEN NULL
-            ELSE MAX(1, CAST(ROUND(monthly_budget_minor * ?) AS INTEGER))
+            ELSE MAX(1, CAST(ROUND(monthly_budget_minor * ?1) AS INTEGER))
           END,
           daily_target_minor = CASE
             WHEN daily_target_minor IS NULL THEN NULL
-            ELSE MAX(1, CAST(ROUND(daily_target_minor * ?) AS INTEGER))
+            ELSE MAX(1, CAST(ROUND(daily_target_minor * ?1) AS INTEGER))
           END
-        WHERE user_id = ?`
+        WHERE ${owner}`
       )
-      .bind(scale, scale, userId),
+      .bind(scale, userId, previousCurrency),
     database
       .prepare(
         `UPDATE revenue_sources
-        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?) AS INTEGER))
-        WHERE user_id = ?`
+        SET amount_minor = MAX(1, CAST(ROUND(amount_minor * ?1) AS INTEGER))
+        WHERE ${owner}`
       )
-      .bind(scale, userId),
+      .bind(scale, userId, previousCurrency),
   ]
 }
