@@ -75,7 +75,7 @@ export function registerGeneralSettingsRoutes(app: Hono<AppEnv>) {
         existing.currency,
         parsed.data.currency
       )
-      if (impact.largest * impact.scale > Number.MAX_SAFE_INTEGER) {
+      if (impact.largest * impact.scale.multiplier > Number.MAX_SAFE_INTEGER) {
         return context.json({ error: "currency_amount_out_of_range" }, 409)
       }
       if (impact.largest > 0 && !parsed.data.confirmRelabel) {

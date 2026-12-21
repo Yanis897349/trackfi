@@ -61,6 +61,41 @@ describe("settings", () => {
     })
   })
 
+  it("rounds either side of half a minor unit exactly when reducing precision", async () => {
+    const cookie = await accountWithBudget(
+      "KWD",
+      9_007_199_254_640_500,
+      9_007_199_254_640_499
+    )
+    const response = await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "JPY", confirmRelabel: true },
+    })
+    expect(response.status).toBe(200)
+    await expect(
+      (await userApi("/api/expenses/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: {
+        monthlyBudgetMinor: 9_007_199_254_641,
+        dailyTargetMinor: 9_007_199_254_640,
+      },
+    })
+  })
+
+  it("keeps an unset budget empty when reducing the scale of a daily target", async () => {
+    const cookie = await accountWithBudget("EUR", null, 250)
+    const result = await userApi("/api/settings", cookie, {
+      method: "PATCH",
+      body: { currency: "JPY", confirmRelabel: true },
+    })
+    expect(result.status).toBe(200)
+    await expect(
+      (await userApi("/api/expenses/settings", cookie)).json()
+    ).resolves.toMatchObject({
+      settings: { monthlyBudgetMinor: null, dailyTargetMinor: 3 },
+    })
+  })
+
   it("leaves settings and amounts untouched when the new scale exceeds safe integers", async () => {
     const cookie = await accountWithBudget("JPY", null, 100_000_000_000_000)
     const response = await userApi("/api/settings", cookie, {
