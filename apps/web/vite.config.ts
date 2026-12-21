@@ -33,6 +33,11 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    env: {
+      VITE_API_URL: "http://localhost:8787",
+      VITE_BRANDFETCH_CLIENT_ID: "brandfetch-test-client-id",
+      VITE_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+    },
     maxWorkers: 1,
     setupFiles: ["./src/test/setup.ts"],
     testTimeout: 15_000,

@@ -11,7 +11,7 @@
     "deploy": "pnpm i18n:compile && wrangler deploy",
     "dev": "pnpm i18n:compile && wrangler dev --port ${API_PORT:-8787} --var APP_ORIGIN:${APP_ORIGIN:-http://localhost:5173} --var AUTH_BASE_URL:${AUTH_BASE_URL:-http://localhost:8787}",
     "i18n:compile": "node scripts/compile-localization.mjs",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "test": "pnpm i18n:compile && vitest run",
     "test:watch": "vitest",
     "typecheck": "pnpm i18n:compile && wrangler types --check --env-interface CloudflareBindings && tsc --noEmit"

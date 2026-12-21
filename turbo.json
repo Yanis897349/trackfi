@@ -1,6 +1,10 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
+  "globalDependencies": [
+    "packages/localization/messages/*.json",
+    "packages/localization/project.inlang/settings.json"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

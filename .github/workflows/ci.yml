@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
   push:
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,23 +12,29 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  WRANGLER_SEND_METRICS: "false"
+
 jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
 
-      - name: Install toolchain
-        uses: jdx/mise-action@v3
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Initialize a fresh local D1 database
+        run: pnpm setup:local
 
       - name: Run repository checks
         run: pnpm check
+
+      - name: Verify the generated route tree
+        run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
 
   deploy-api:
     name: Deploy API
@@ -40,14 +47,20 @@ jobs:
     timeout-minutes: 20
     environment: production
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
 
-      - name: Install toolchain
-        uses: jdx/mise-action@v3
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Check production settings before migrating
+        env:
+          TRACKFI_API_URL: ${{ vars.TRACKFI_API_URL }}
+          BRANDFETCH_CLIENT_ID: ${{ vars.BRANDFETCH_CLIENT_ID }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: |
+          : "${TRACKFI_API_URL:?Set the deployed API origin}"
+          : "${BRANDFETCH_CLIENT_ID:?Set the public Brandfetch client ID}"
+          : "${TURNSTILE_SITE_KEY:?Set the public Turnstile site key}"
 
       - name: Provision notification queues
         run: |
@@ -85,22 +98,13 @@ jobs:
     timeout-minutes: 20
     environment: production
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Install toolchain
-        uses: jdx/mise-action@v3
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
 
       - name: Build web application
-        run: |
-          if [ -z "$VITE_BRANDFETCH_CLIENT_ID" ]; then
-            echo "::error::BRANDFETCH_CLIENT_ID repository variable is required"
-            exit 1
-          fi
-          pnpm --filter @trackfi/web build
+        run: pnpm --filter @trackfi/web build
         env:
           VITE_API_URL: ${{ vars.TRACKFI_API_URL }}
           VITE_BRANDFETCH_CLIENT_ID: ${{ vars.BRANDFETCH_CLIENT_ID }}
