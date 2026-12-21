@@ -8,6 +8,9 @@
   identifiers and receipt downloads.
 - Store money in integer minor units. Keep date-only calculations in
   [date.ts](src/date.ts) and step recurrences from the original anchor.
+  Keep [budget periods and pace](src/expenses.ts) independent of D1. Test the
+  [summary](src/expense-summary.ts) with transactions on both sides of the reset
+  and after the report date.
 - Add a new timestamped SQL file under [migrations](migrations). Integration
   tests import [setup](test/support/setup.ts) to apply the directory to D1.
   Use [request helpers](test/support/requests.ts) and stub external calls.

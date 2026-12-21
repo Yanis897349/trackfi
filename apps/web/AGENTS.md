@@ -4,6 +4,8 @@
   `src/routeTree.gen.ts` and include that diff with the route change.
 - Pair [query options](src/lib) with the matching mutation invalidations in
   [hooks](src/hooks). Include date and filter inputs in both request and cache key.
+- Keep amount inputs as strings. Use [`moneyInput`](src/lib/currency.ts) for
+  the step, display and parse rules. Cover currencies with 0, 2 and 3 decimals.
 - Update English and French [messages](../../packages/localization/messages)
   together. Package scripts compile Paraglide. Leave `src/paraglide` generated.
 - Test user-visible behavior with [the web fixtures](src/test). Fix the query

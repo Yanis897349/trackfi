@@ -15,6 +15,11 @@ calendar month, including the full current month. Each variable source adds
 one monthly estimate. [Tests](apps/api/test/unit/revenue.test.ts) cover one-time
 income, leap days and year boundaries.
 
+[Budget reports](apps/api/src/expenses.ts) count spending through the selected
+date. A budget that resets on February 28 resets again on March 28.
+Changing currency relabels saved amounts without applying an exchange rate.
+Trackfi rounds to the new currency’s precision, with a minimum of one minor unit.
+
 ## Run locally
 
 Install [mise](https://mise.jdx.dev/). From the repository root, review
